@@ -45,6 +45,16 @@ export function keyUp(inputs, code) {
   for (const player of [inputs.a, inputs.b]) player.held.delete(code);
 }
 
+/**
+ * On-screen button press (mouse / touch): same edge-triggered attack as the
+ * keyboard — the next readInputs() drains it into one attack. One discrete
+ * tap = one press, so no held-state tracking is needed here.
+ */
+export function pressButton(inputs, player, action) {
+  const p = player === 'b' ? inputs.b : inputs.a;
+  p.pressed.add(action);
+}
+
 /** Read the current held state + drain the pressed edges into a plain frame object. */
 export function readInputs(inputs) {
   const out = {};
