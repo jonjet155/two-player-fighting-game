@@ -44,6 +44,13 @@ export function stageShot(n, m) {
       if (t > 5.6 && t < 5.7) a.special = true;
       return { a, b };
     });
+    // The fighters have no body collision by design, so after the scripted
+    // brawl they walk through each other and end up stacked in one doubled
+    // figure. Staging only (not mechanics): pull them apart around their
+    // midpoint to a readable clash distance, Ember lunging in from the left.
+    const mid = (m.a.x + m.a.def.width / 2 + m.b.x + m.b.def.width / 2) / 2;
+    m.a.x = mid - 130 - m.a.def.width / 2;
+    m.b.x = mid + 130 - m.b.def.width / 2;
     // freeze Ember's special at full extension with the fireball flying
     if (m.a.attack === null) m.a.attack = { name: 'special', t: MOVES.special.startup + 0.05 };
     m.a.attackHit = true;

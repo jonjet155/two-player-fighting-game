@@ -84,12 +84,10 @@ function drawArena(ctx) {
 }
 
 // ---- photo sprites: chroma-keyed fighter art (game/assets/*.jpg) ----
-// FROST ONLY is final (John, 29 Nov): frost.jpg is full-body, feet + shoes
-// complete. The current ember.jpg is CUT AT THE SHINS and must NOT ship —
-// P1 uses a mirrored Frost stand-in until the regenerated full-body ember.jpg
-// arrives. Then: drop the new file over game/assets/ember.jpg, set
-// EMBER_SPRITE_PENDING to false, re-shoot. No other code change needed.
-const EMBER_SPRITE_PENDING = true;
+// Both sprites are final full-body art (John, 29 Nov): ember.jpg is the
+// 768x1376 portrait (feet + boots intact, green margin below the shoes —
+// the crop drops that margin) and frost.jpg is full-body. Ember faces
+// right in the source art, so P1 needs no mirror flip.
 // The JPEGs are shot on pure green (#00FF00); JPEG noise means the green is
 // never exactly pure, so keying uses a greenness ramp with a despill so no
 // green fringe survives at the edges. Keying runs once at load; the cropped,
@@ -97,7 +95,7 @@ const EMBER_SPRITE_PENDING = true;
 // code-drawn fighter is used as a fallback (also the offline fallback).
 const SPRITE_H = 300; // on-screen height, ~2.3x the old code-drawn 128px
 const SPRITE_DEFS = {
-  ember: { file: 'ember.jpg', crop: { x: 352, y: 0, w: 684, h: 768 } },
+  ember: { file: 'ember.jpg', crop: { x: 110, y: 85, w: 575, h: 1240 } },
   frost: { file: 'frost.jpg', crop: { x: 461, y: 7, w: 537, h: 759 } },
 };
 const SPRITES = { ember: null, frost: null };
@@ -263,10 +261,7 @@ function drawCodeFighter(ctx, f, time) {
 
 /** Photo-sprite fighter: one static pose, animated with bob/tilt/lunge. */
 function drawFighter(ctx, f, time, fallen = false) {
-  // Ember stand-in while his sprite is pending: mirrored Frost (faces right)
-  const standIn = f.def.id === 'ember' && EMBER_SPRITE_PENDING;
-  const s = standIn ? SPRITES.frost : SPRITES[f.def.id];
-  const flip = standIn;
+  const s = SPRITES[f.def.id];
   if (!s) {
     drawCodeFighter(ctx, f, time);
     return;
@@ -286,7 +281,6 @@ function drawFighter(ctx, f, time, fallen = false) {
     ctx.save();
     ctx.translate(cx, FLOOR_Y + 6);
     ctx.rotate(-f.facing * 1.45);
-    if (flip) ctx.scale(-1, 1);
     ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -w / 2, -h, w, h);
     ctx.restore();
     return;
@@ -310,7 +304,6 @@ function drawFighter(ctx, f, time, fallen = false) {
   ctx.save();
   ctx.translate(cx + lunge, feetY + bob * 0.3);
   ctx.rotate(tilt);
-  if (flip) ctx.scale(-1, 1);
   if (f.flash > 0) ctx.filter = 'brightness(2.6) saturate(0.2)';
   ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -w / 2, -h, w, h);
   ctx.restore();
@@ -468,8 +461,7 @@ function drawWinner(ctx, m) {
   const w = m.winner;
   // the champion poses on the floor, left of the text
   if (w) {
-    const standIn = w.def.id === 'ember' && EMBER_SPRITE_PENDING;
-    const s = standIn ? SPRITES.frost : SPRITES[w.def.id];
+    const s = SPRITES[w.def.id];
     if (s) {
       const h = 340;
       const sw = (h * s.crop.w) / s.crop.h;
@@ -479,7 +471,6 @@ function drawWinner(ctx, m) {
       ctx.fill();
       ctx.save();
       ctx.translate(250, FLOOR_Y);
-      if (standIn) ctx.scale(-1, 1);
       ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -sw / 2, -h, sw, h);
       ctx.restore();
     }
