@@ -28,6 +28,9 @@ let muted = false;
 const inputs = makeInputs();
 // start the stage image loading now so live play gets the arena as soon as it arrives
 stageReady();
+// same for the photo sprites + HUD portraits: until they arrive drawFighter /
+// drawPortrait fall back to the code-drawn fighter / dark plate
+spritesReady();
 
 function fitCanvas() {
   const scale = Math.min(window.innerWidth / VIEW.width, window.innerHeight / VIEW.height);

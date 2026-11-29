@@ -351,22 +351,104 @@ function drawFighter(ctx, f, time, fallen = false) {
   }
 }
 
-function healthBar(ctx, x, y, w, h, frac, color, flip) {
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  roundRect(ctx, x - 3, y - 3, w + 6, h + 6, 5);
+function healthBar(ctx, x, y, w, h, frac, colors, flip) {
+  // Tekken-style slanted bar: a parallelogram (slant leans toward the
+  // centre) with a thin white outline and a gradient fill. Damage drains
+  // toward the centre: the left bar is anchored left, the right bar right.
+  const s = 16; // slant offset
+  const path = () => {
+    ctx.beginPath();
+    if (flip) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y + s);
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(x, y + h - s);
+    } else {
+      ctx.moveTo(x, y + s);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + w, y + h - s);
+      ctx.lineTo(x, y + h);
+    }
+    ctx.closePath();
+  };
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.save();
+  ctx.translate(flip ? 3 : -3, -3);
+  path();
   ctx.fill();
-  ctx.fillStyle = '#3a1512';
-  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  ctx.save();
+  path();
+  ctx.fillStyle = '#2a0d0a';
+  ctx.fill();
+  ctx.clip();
   const fw = Math.max(0, w * frac);
   const grad = ctx.createLinearGradient(x, y, x + w, y);
-  grad.addColorStop(0, color);
-  grad.addColorStop(1, '#ffd76a');
+  grad.addColorStop(0, colors[0]);
+  grad.addColorStop(0.55, colors[1]);
+  grad.addColorStop(1, colors[2]);
   ctx.fillStyle = grad;
-  if (flip) ctx.fillRect(x + w - fw, y, fw, h);
-  else ctx.fillRect(x, y, fw, h);
+  if (flip) ctx.fillRect(x + w - fw, y - 4, fw, h + 8);
+  else ctx.fillRect(x, y - 4, fw, h + 8);
+  ctx.restore();
+  path();
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
-  ctx.strokeRect(x, y, w, h);
+  ctx.stroke();
+}
+
+// Head crops for the HUD portraits, measured from the source pixels:
+// Ember's head + shoulders fill the top of his 768x1376 art; Frost's head +
+// fur collar sit upper-centre of his 1408x768 art. Drawn from the already
+// chroma-keyed sprite canvases, so the green backdrop never shows.
+const PORTRAIT_CROPS = {
+  ember: { x: 110, y: 85, w: 575, h: 420 },
+  frost: { x: 560, y: 10, w: 300, h: 320 },
+};
+
+function drawPortrait(ctx, id, x, y, w, h, flip) {
+  // dark plate + white outline, slanted like the bars
+  const s = 8;
+  ctx.beginPath();
+  if (flip) {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y + s);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h - s);
+  } else {
+    ctx.moveTo(x, y + s);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h - s);
+    ctx.lineTo(x, y + h);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(10,6,5,0.85)';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const spr = SPRITES[id];
+  if (spr) {
+    // cover-fit the head crop into the plate (centre-cropped, no squash)
+    const c = PORTRAIT_CROPS[id];
+    const destAspect = w / h;
+    const srcAspect = c.w / c.h;
+    let sx = c.x;
+    let sy = c.y;
+    let sw = c.w;
+    let sh = c.h;
+    if (srcAspect > destAspect) {
+      sw = c.h * destAspect;
+      sx = c.x + (c.w - sw) / 2;
+    } else {
+      sh = c.w / destAspect;
+      sy = c.y + (c.h - sh) / 2;
+    }
+    ctx.drawImage(spr.keyed, sx, sy, sw, sh, x, y, w, h);
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
 }
 
 function drawPips(ctx, x, y, won, color) {
@@ -381,29 +463,141 @@ function drawPips(ctx, x, y, won, color) {
   }
 }
 
+// Segmented POWER meter (bottom corner): 8 slanted segments driven by the
+// special cooldown — frac 1 = special ready, 0 = just fired.
+function drawPowerMeter(ctx, x, y, frac, flip, label) {
+  const segs = 8;
+  const sw = 24;
+  const sh = 18;
+  const gap = 4;
+  const slant = 7;
+  const totalW = segs * sw + (segs - 1) * gap;
+  const lit = Math.round(frac * segs);
+  ctx.font = 'italic 900 17px sans-serif';
+  ctx.textBaseline = 'middle';
+  if (flip) {
+    // right corner: label sits to the right of the segments
+    ctx.textAlign = 'left';
+    ctx.fillStyle = frac >= 1 ? '#b6ff7a' : 'rgba(255,255,255,0.85)';
+    ctx.fillText(label, x + totalW + 10, y + sh / 2);
+  } else {
+    // left corner: label sits to the left of the segments
+    ctx.textAlign = 'right';
+    ctx.fillStyle = frac >= 1 ? '#b6ff7a' : 'rgba(255,255,255,0.85)';
+    ctx.fillText(label, x - 10, y + sh / 2);
+  }
+  for (let i = 0; i < segs; i += 1) {
+    const sx = flip ? x + totalW - (i + 1) * sw - i * gap : x + i * (sw + gap);
+    const on = i < lit;
+    ctx.beginPath();
+    if (flip) {
+      ctx.moveTo(sx, y);
+      ctx.lineTo(sx + sw, y + slant);
+      ctx.lineTo(sx + sw, y + sh);
+      ctx.lineTo(sx, y + sh - slant);
+    } else {
+      ctx.moveTo(sx, y + slant);
+      ctx.lineTo(sx + sw, y);
+      ctx.lineTo(sx + sw, y + sh - slant);
+      ctx.lineTo(sx, y + sh);
+    }
+    ctx.closePath();
+    if (on) {
+      const g = ctx.createLinearGradient(sx, y, sx + sw, y);
+      g.addColorStop(0, '#c8ff5e');
+      g.addColorStop(1, '#37c978');
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    }
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
 function drawHud(ctx, m) {
-  const barW = 470;
-  const barY = 34;
-  // P1 (left, drains right-to-left? no — drains toward centre)
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.textAlign = 'left';
+  // top legibility veil: the bright sunset would wash the bars out
+  const veil = ctx.createLinearGradient(0, 0, 0, 120);
+  veil.addColorStop(0, 'rgba(8,5,4,0.5)');
+  veil.addColorStop(1, 'rgba(8,5,4,0)');
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, VIEW.width, 120);
+  // portraits at the outer top corners, name plates beneath them
+  drawPortrait(ctx, 'ember', 14, 10, 88, 64, false);
+  drawPortrait(ctx, 'frost', 1178, 10, 88, 64, true);
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('EMBER', 30, 28);
-  ctx.textAlign = 'right';
-  ctx.fillText('FROST', 1250, 28);
-  healthBar(ctx, 30, barY, barW, 26, m.a.health / MAX_HEALTH, '#e2482a', false);
-  healthBar(ctx, 1250 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, '#3fa7e8', true);
-  drawPips(ctx, 44, 82, m.a.roundsWon, '#ffb347');
-  drawPips(ctx, 1210, 82, m.b.roundsWon, '#7fd4ff');
-  // timer
+  ctx.font = 'italic 900 20px sans-serif';
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 44px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('EMBER', 16, 96);
+  ctx.textAlign = 'right';
+  ctx.fillText('FROST', 1264, 96);
+  // slanted health bars flanking the timer
+  const barW = 452;
+  const barY = 16;
+  healthBar(ctx, 110, barY, barW, 26, m.a.health / MAX_HEALTH, ['#ffc93c', '#ff7a3c', '#e2482a'], false);
+  healthBar(ctx, 1280 - 110 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, ['#e2482a', '#ff5f8f', '#ff9ec4'], true);
+  // round pips flanking the timer
+  drawPips(ctx, 578, 29, m.a.roundsWon, '#ffb347');
+  drawPips(ctx, 676, 29, m.b.roundsWon, '#7fd4ff');
+  // big centre timer with a dark outline so it reads over the sunset
   ctx.textAlign = 'center';
-  ctx.fillText(String(Math.ceil(m.timer)), 640, 66);
+  ctx.font = '900 58px sans-serif';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(20,8,4,0.9)';
+  ctx.strokeText(String(Math.ceil(m.timer)), 640, 62);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(String(Math.ceil(m.timer)), 640, 62);
   ctx.font = 'bold 15px sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.fillText(`ROUND ${m.round}`, 640, 90);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillText(`ROUND ${m.round}`, 640, 88);
+  // POWER meters, bottom corners, driven by the special cooldown
+  const cd = MOVES.special.cooldown;
+  drawPowerMeter(ctx, 118, 678, 1 - Math.max(0, m.a.specialCooldown) / cd, false, 'POWER');
+  drawPowerMeter(ctx, 1280 - 118 - (8 * 24 + 7 * 4), 678, 1 - Math.max(0, m.b.specialCooldown) / cd, true, 'POWER');
+}
+
+// Tekken-style combo counter: big "N HITS" + total combo damage on the
+// attacker's side, only while a combo is live (2+ hits).
+function drawCombo(ctx, m) {
+  for (const [side, x, align] of [['a', 36, 'left'], ['b', 1244, 'right']]) {
+    const c = m.combo[side];
+    if (!c || c.hits < 2) continue;
+    ctx.save();
+    ctx.textAlign = align;
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '900 46px sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(20,8,4,0.9)';
+    ctx.strokeText(`${c.hits} HITS`, x, 208);
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText(`${c.hits} HITS`, x, 208);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.lineWidth = 5;
+    ctx.strokeText(`${c.dmg} DAMAGE`, x, 238);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`${c.dmg} DAMAGE`, x, 238);
+    ctx.restore();
+  }
+}
+
+// Floating damage numbers: brief, rising, fading — drawn over the fighters.
+function drawFloaters(ctx, m) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const f of m.floaters) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
+    ctx.font = f.big ? '900 30px sans-serif' : '900 22px sans-serif';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(20,8,4,0.9)';
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.restore();
 }
 
 function drawBanner(ctx, text, sub, big) {
@@ -442,6 +636,49 @@ function drawSparks(ctx, m) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Staging-only skill showcase (set by shots.js, never by gameplay): a big
+  // fireball with a flame trail, so shot 2 reads as a special move at a
+  // glance instead of a small orange dot. No mechanics — pure pixels.
+  if (m.stagingFx && m.stagingFx.kind === 'fire') {
+    const fx = m.stagingFx;
+    const trail = [
+      { dx: -58, dy: 10, r: 26 },
+      { dx: -96, dy: 18, r: 19 },
+      { dx: -128, dy: 26, r: 13 },
+      { dx: -152, dy: 32, r: 9 },
+    ];
+    for (const t of trail) {
+      const tg = ctx.createRadialGradient(fx.x + t.dx, fx.y + t.dy, 2, fx.x + t.dx, fx.y + t.dy, t.r);
+      tg.addColorStop(0, 'rgba(255,190,80,0.85)');
+      tg.addColorStop(0.6, 'rgba(255,110,40,0.5)');
+      tg.addColorStop(1, 'rgba(255,60,20,0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(fx.x + t.dx, fx.y + t.dy, t.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const glow = ctx.createRadialGradient(fx.x, fx.y, 6, fx.x, fx.y, 105);
+    glow.addColorStop(0, 'rgba(255,240,180,0.95)');
+    glow.addColorStop(0.35, 'rgba(255,150,50,0.75)');
+    glow.addColorStop(0.7, 'rgba(255,70,20,0.35)');
+    glow.addColorStop(1, 'rgba(255,60,20,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 105, 0, Math.PI * 2);
+    ctx.fill();
+    const core = ctx.createRadialGradient(fx.x - 8, fx.y - 8, 4, fx.x, fx.y, 44);
+    core.addColorStop(0, '#fff7d6');
+    core.addColorStop(0.45, '#ffb347');
+    core.addColorStop(0.8, '#ff5a1f');
+    core.addColorStop(1, '#d92c05');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,220,120,0.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
 }
 
@@ -560,6 +797,8 @@ export function draw(ctx, screen, m, time) {
   }
   drawSparks(ctx, m);
   drawHud(ctx, m);
+  drawFloaters(ctx, m);
+  drawCombo(ctx, m);
   if (m.phase === PHASE_INTRO) {
     drawBanner(ctx, m.banner, 'First to 2 rounds', false);
   } else if (m.bannerT > 0 && m.phase === PHASE_FIGHT) {

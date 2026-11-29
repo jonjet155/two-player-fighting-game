@@ -57,6 +57,19 @@ export function stageShot(n, m) {
     m.projectiles.push({
       x: m.a.x + 140, y: m.a.y + 50, vx: 900, owner: m.a, life: 0.4, color: '#ff7a3c',
     });
+    // staging-only showcase: a 3-hit combo in progress plus Ember's special
+    // as a BIG fireball with a flame trail (drawn from m.stagingFx, never
+    // from gameplay) — the skill must read as a special move, not a dot.
+    // The combo counter + damage numbers are staged display state; the
+    // scripted brawl above already landed real hits, this just freezes the
+    // frame at its clearest moment.
+    m.combo.a = { hits: 3, dmg: 34, idle: 0 };
+    m.combo.b = { hits: 0, dmg: 0, idle: 0 };
+    m.floaters.push(
+      { x: m.b.x + 40, y: m.b.y + 70, text: '18', life: 0.9, color: '#ffd76a', big: true },
+      { x: m.b.x + 110, y: m.b.y + 120, text: '10', life: 0.7, color: '#fff', big: false },
+    );
+    m.stagingFx = { kind: 'fire', x: m.a.x + 140, y: m.a.y + 50 };
     m.phase = PHASE_FIGHT;
     m.timer = 93;
     return { screen: SCREEN_PLAY };

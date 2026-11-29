@@ -30,6 +30,12 @@ export function makeMatch() {
     projectiles: [], // special fireballs / ice shards {x, y, vx, owner, life, color}
     banner: 'ROUND 1',
     bannerT: 0,
+    // display-only, never read by any mechanic: per-side combo
+    // {hits, dmg, idle} (idle = seconds since that side last landed a hit;
+    // the counter resets past ~1.5 s) and floating damage numbers
+    // {x, y, text, life, color, big}.
+    combo: { a: { hits: 0, dmg: 0, idle: 0 }, b: { hits: 0, dmg: 0, idle: 0 } },
+    floaters: [],
   };
 }
 
@@ -51,6 +57,8 @@ function resetRound(m) {
   m.projectiles = [];
   m.banner = `ROUND ${m.round}`;
   m.bannerT = 0;
+  m.combo = { a: { hits: 0, dmg: 0, idle: 0 }, b: { hits: 0, dmg: 0, idle: 0 } };
+  m.floaters = [];
 }
 
 /** Start a brand-new match (rounds won back to zero). */
@@ -94,6 +102,8 @@ function resolveAttack(m, atk, def) {
     addSparks(m, midX, midY, '#9fd8ff', 8, false);
     m.hitstop = Math.max(m.hitstop, 0.03);
     m.shake = Math.max(m.shake, 3);
+    // chip damage floats, but a blocked hit never extends a combo
+    m.floaters.push({ x: midX, y: midY - 24, text: `${BLOCK_CHIP}`, life: 0.7, color: '#9fd8ff', big: false });
   } else {
     def.health = Math.max(0, def.health - move.damage);
     def.vx = atk.facing * move.knock;
@@ -103,6 +113,13 @@ function resolveAttack(m, atk, def) {
     addSparks(m, midX, midY, atk.def.glow, 16, atk.attack.name === 'special');
     m.hitstop = Math.max(m.hitstop, move.hitstop);
     m.shake = Math.max(m.shake, atk.attack.name === 'special' ? 9 : 5);
+    // display-only combo + floating damage number (mechanics untouched)
+    const side = atk === m.a ? 'a' : 'b';
+    const c = m.combo[side];
+    c.hits += 1;
+    c.dmg += move.damage;
+    c.idle = 0;
+    m.floaters.push({ x: midX, y: midY - 24, text: `${move.damage}`, life: 0.9, color: atk.attack.name === 'special' ? '#ffd76a' : '#fff', big: atk.attack.name === 'special' });
   }
   if (atk.attack.name === 'special') {
     m.projectiles.push({
@@ -156,6 +173,19 @@ export function stepMatch(m, inputs, dt = STEP) {
   m.phaseT += dt;
   if (m.bannerT > 0) m.bannerT -= dt;
   if (m.shake > 0) m.shake = Math.max(0, m.shake - dt * 30);
+  // display-only timers: combo idle windows and floater rise/fade
+  for (const side of ['a', 'b']) {
+    const c = m.combo[side];
+    if (c.hits > 0) {
+      c.idle += dt;
+      if (c.idle > 1.5) { c.hits = 0; c.dmg = 0; c.idle = 0; }
+    }
+  }
+  for (const f of m.floaters) {
+    f.y -= 46 * dt;
+    f.life -= dt;
+  }
+  m.floaters = m.floaters.filter((f) => f.life > 0);
   for (const s of m.sparks) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -239,4 +269,6 @@ function endRound(m, winner) {
   m.banner = winner === null ? 'DRAW' : 'K.O.';
   m.bannerT = 2.0;
   m.shake = 12;
+  // the round is over: the combo display clears with it
+  m.combo = { a: { hits: 0, dmg: 0, idle: 0 }, b: { hits: 0, dmg: 0, idle: 0 } };
 }
