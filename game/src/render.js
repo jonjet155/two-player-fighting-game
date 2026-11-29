@@ -133,7 +133,16 @@ const SPRITE_DEFS = {
   ember: { file: 'ember.jpg', crop: { x: 110, y: 85, w: 575, h: 1240 } },
   frost: { file: 'frost.jpg', crop: { x: 461, y: 7, w: 537, h: 759 } },
 };
+// Attack poses (John, 29 Nov): ember-attack.jpg lunges right, flaming fist;
+// frost-attack.jpg lunges left, rapier slash + ice shards. Crops measured
+// from pixels: ember figure x248..1196, y48..740; frost figure x122..1257,
+// y85..713 — the faint shadow under Frost's boots (y716+) is cropped out.
+const ATTACK_DEFS = {
+  ember: { file: 'ember-attack.jpg', crop: { x: 248, y: 48, w: 948, h: 692 } },
+  frost: { file: 'frost-attack.jpg', crop: { x: 122, y: 85, w: 1135, h: 628 } },
+};
 const SPRITES = { ember: null, frost: null };
+const ATTACK_SPRITES = { ember: null, frost: null };
 let spritesPromise = null;
 
 function chromaKey(img) {
@@ -161,26 +170,65 @@ function chromaKey(img) {
   return c;
 }
 
-function loadSprite(id) {
+function loadSprite(id, defs, store) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       try {
-        SPRITES[id] = { keyed: chromaKey(img), crop: SPRITE_DEFS[id].crop };
+        store[id] = { keyed: chromaKey(img), crop: defs[id].crop };
       } catch {
-        SPRITES[id] = null;
+        store[id] = null;
       }
       resolve();
     };
     img.onerror = () => resolve();
-    img.src = new URL(`../assets/${SPRITE_DEFS[id].file}`, import.meta.url).href;
+    img.src = new URL(`../assets/${defs[id].file}`, import.meta.url).href;
   });
 }
 
-/** Resolves once both sprites are keyed (or have failed — never rejects). */
+// ---- fireball: photorealistic fire on PURE BLACK (game/assets/fireball.jpg) ----
+// Drawn with globalCompositeOperation='lighter', so the black adds nothing
+// and the fire glows over the stage. Crop is the measured fire extent
+// (x260..1350, full height) with a small margin. Until it loads, projectiles
+// fall back to the old code-drawn circles.
+const FIREBALL_CROP = { x: 260, y: 0, w: 1090, h: 768 };
+let FIREBALL = null;
+
+function loadFireball() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { FIREBALL = img; resolve(); };
+    img.onerror = () => resolve();
+    img.src = new URL('../assets/fireball.jpg', import.meta.url).href;
+  });
+}
+
+/**
+ * Draw the fireball image centred at (x, y), `w` wide, additive so the
+ * black background vanishes. Returns false when the image is not loaded.
+ */
+function drawFireball(ctx, x, y, w, alpha = 1) {
+  if (!FIREBALL) return false;
+  const h = (w * FIREBALL_CROP.h) / FIREBALL_CROP.w;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(FIREBALL, FIREBALL_CROP.x, FIREBALL_CROP.y, FIREBALL_CROP.w,
+    FIREBALL_CROP.h, x - w / 2, y - h / 2, w, h);
+  ctx.restore();
+  return true;
+}
+
+/** Resolves once idle + attack sprites and the fireball are loaded (or failed). */
 export function spritesReady() {
   if (!spritesPromise) {
-    spritesPromise = Promise.all([loadSprite('ember'), loadSprite('frost')]);
+    spritesPromise = Promise.all([
+      loadSprite('ember', SPRITE_DEFS, SPRITES),
+      loadSprite('frost', SPRITE_DEFS, SPRITES),
+      loadSprite('ember', ATTACK_DEFS, ATTACK_SPRITES),
+      loadSprite('frost', ATTACK_DEFS, ATTACK_SPRITES),
+      loadFireball(),
+    ]);
   }
   return spritesPromise;
 }
@@ -296,7 +344,10 @@ function drawCodeFighter(ctx, f, time) {
 
 /** Photo-sprite fighter: one static pose, animated with bob/tilt/lunge. */
 function drawFighter(ctx, f, time, fallen = false) {
-  const s = SPRITES[f.def.id];
+  // attack pose while any attack is out (idle sprite otherwise, and for the
+  // fallen KO pose); falls back to the idle sprite if the attack art failed
+  const attacking = f.attack !== null && !fallen;
+  const s = (attacking && ATTACK_SPRITES[f.def.id]) || SPRITES[f.def.id];
   if (!s) {
     drawCodeFighter(ctx, f, time);
     return;
@@ -351,7 +402,7 @@ function drawFighter(ctx, f, time, fallen = false) {
   }
 }
 
-function healthBar(ctx, x, y, w, h, frac, colors, flip) {
+function healthBar(ctx, x, y, w, h, frac, colors, flip, time = 0, phase = 0) {
   // Tekken-style slanted bar: a parallelogram (slant leans toward the
   // centre) with a thin white outline and a gradient fill. Damage drains
   // toward the centre: the left bar is anchored left, the right bar right.
@@ -395,15 +446,61 @@ function healthBar(ctx, x, y, w, h, frac, colors, flip) {
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
   ctx.stroke();
+  // Electric detail at the leading edge — the tip of the bar that is
+  // shrinking as health drains: a small zigzag lightning bolt, additive
+  // glow, flickering gently with time. Code-drawn only. It sits on the bar
+  // itself (y-7..y+h+7), clear of the timer, names and portraits.
+  const edgeX = flip ? x + w - fw : x + fw;
+  drawEdgeBolt(ctx, edgeX, y, h, time, phase);
+}
+
+// A small vertical lightning bolt centred at (x, y..y+h): thin white core
+// over a wider cyan glow, additive so it sparks against the dark bar.
+// The zigzag re-rolls every ~0.11 s and the brightness breathes, so it
+// reads as live electricity, never a static scratch.
+function drawEdgeBolt(ctx, x, y, h, time, phase) {
+  const top = y - 7;
+  const bot = y + h + 7;
+  const span = bot - top;
+  const seed = Math.floor(time * 9 + phase * 13);
+  const jag = (i) => ((seed * 31 + i * 17 + 5) % 11) - 5; // -5..5, deterministic
+  const pts = [
+    [x + jag(0), top],
+    [x + jag(1), top + span * 0.3],
+    [x + jag(2), top + span * 0.55],
+    [x + jag(3), top + span * 0.8],
+    [x + jag(4), bot],
+  ];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.7 + 0.3 * Math.sin(time * 13 + phase);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(140,220,255,0.95)';
+  ctx.shadowBlur = 9;
+  ctx.strokeStyle = '#8fd8ff';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.restore();
 }
 
 // Head crops for the HUD portraits, measured from the source pixels:
 // Ember's head + shoulders fill the top of his 768x1376 art; Frost's head +
-// fur collar sit upper-centre of his 1408x768 art. Drawn from the already
-// chroma-keyed sprite canvases, so the green backdrop never shows.
+// long flowing hair + fur collar sit upper-centre of his ATTACK art
+// (frost-attack.jpg — long hair, John 29 Nov; the idle frost.jpg has short
+// slicked-back hair). Drawn from the already chroma-keyed sprite canvases,
+// so the green backdrop never shows. Frost's portrait reads from the attack
+// sprite, Ember's from the idle sprite.
 const PORTRAIT_CROPS = {
   ember: { x: 110, y: 85, w: 575, h: 420 },
-  frost: { x: 560, y: 10, w: 300, h: 320 },
+  frost: { x: 670, y: 80, w: 340, h: 260 },
 };
 
 function drawPortrait(ctx, id, x, y, w, h, flip) {
@@ -426,7 +523,7 @@ function drawPortrait(ctx, id, x, y, w, h, flip) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  const spr = SPRITES[id];
+  const spr = id === 'frost' ? ATTACK_SPRITES.frost : SPRITES[id];
   if (spr) {
     // cover-fit the head crop into the plate (centre-cropped, no squash)
     const c = PORTRAIT_CROPS[id];
@@ -517,7 +614,7 @@ function drawPowerMeter(ctx, x, y, frac, flip, label) {
   }
 }
 
-function drawHud(ctx, m) {
+function drawHud(ctx, m, time = 0) {
   // top legibility veil: the bright sunset would wash the bars out
   const veil = ctx.createLinearGradient(0, 0, 0, 120);
   veil.addColorStop(0, 'rgba(8,5,4,0.5)');
@@ -537,8 +634,8 @@ function drawHud(ctx, m) {
   // slanted health bars flanking the timer
   const barW = 452;
   const barY = 16;
-  healthBar(ctx, 110, barY, barW, 26, m.a.health / MAX_HEALTH, ['#ffc93c', '#ff7a3c', '#e2482a'], false);
-  healthBar(ctx, 1280 - 110 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, ['#e2482a', '#ff5f8f', '#ff9ec4'], true);
+  healthBar(ctx, 110, barY, barW, 26, m.a.health / MAX_HEALTH, ['#ffc93c', '#ff7a3c', '#e2482a'], false, time, 0);
+  healthBar(ctx, 1280 - 110 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, ['#e2482a', '#ff5f8f', '#ff9ec4'], true, time, 2.4);
   // round pips flanking the timer
   drawPips(ctx, 578, 29, m.a.roundsWon, '#ffb347');
   drawPips(ctx, 676, 29, m.b.roundsWon, '#7fd4ff');
@@ -664,7 +761,11 @@ function drawBanner(ctx, text, sub, big) {
 
 function drawSparks(ctx, m) {
   for (const s of m.sparks) {
-    ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 4));
+    const a = Math.max(0, Math.min(1, s.life * 4));
+    // Ember's hit bursts burn with the real fireball art (additive); Frost's
+    // ice sparks and guard sparks stay code-drawn circles.
+    if (s.color === '#ff7a3c' && drawFireball(ctx, s.x, s.y, Math.max(34, s.size * 8), a)) continue;
+    ctx.globalAlpha = a;
     ctx.fillStyle = s.color;
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
@@ -672,6 +773,11 @@ function drawSparks(ctx, m) {
   }
   ctx.globalAlpha = 1;
   for (const p of m.projectiles) {
+    // Ember's special is the real fireball photo (additive, no black box);
+    // Frost's ice blast keeps its code-drawn orb.
+    if (p.owner && p.owner.def.id === 'ember') {
+      if (drawFireball(ctx, p.x, p.y, 130)) continue;
+    }
     ctx.fillStyle = p.color;
     ctx.beginPath();
     ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
@@ -702,27 +808,32 @@ function drawSparks(ctx, m) {
       ctx.arc(fx.x + t.dx, fx.y + t.dy, t.r, 0, Math.PI * 2);
       ctx.fill();
     }
-    const glow = ctx.createRadialGradient(fx.x, fx.y, 6, fx.x, fx.y, 105);
-    glow.addColorStop(0, 'rgba(255,240,180,0.95)');
-    glow.addColorStop(0.35, 'rgba(255,150,50,0.75)');
-    glow.addColorStop(0.7, 'rgba(255,70,20,0.35)');
-    glow.addColorStop(1, 'rgba(255,60,20,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(fx.x, fx.y, 105, 0, Math.PI * 2);
-    ctx.fill();
-    const core = ctx.createRadialGradient(fx.x - 8, fx.y - 8, 4, fx.x, fx.y, 44);
-    core.addColorStop(0, '#fff7d6');
-    core.addColorStop(0.45, '#ffb347');
-    core.addColorStop(0.8, '#ff5a1f');
-    core.addColorStop(1, '#d92c05');
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(fx.x, fx.y, 44, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,220,120,0.9)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    // the real fireball photo, large and additive — the trail above is the
+    // only code-drawn part left; fall back to the old radial core if the
+    // photo failed to load.
+    if (!drawFireball(ctx, fx.x, fx.y, 330)) {
+      const glow = ctx.createRadialGradient(fx.x, fx.y, 6, fx.x, fx.y, 105);
+      glow.addColorStop(0, 'rgba(255,240,180,0.95)');
+      glow.addColorStop(0.35, 'rgba(255,150,50,0.75)');
+      glow.addColorStop(0.7, 'rgba(255,70,20,0.35)');
+      glow.addColorStop(1, 'rgba(255,60,20,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 105, 0, Math.PI * 2);
+      ctx.fill();
+      const core = ctx.createRadialGradient(fx.x - 8, fx.y - 8, 4, fx.x, fx.y, 44);
+      core.addColorStop(0, '#fff7d6');
+      core.addColorStop(0.45, '#ffb347');
+      core.addColorStop(0.8, '#ff5a1f');
+      core.addColorStop(1, '#d92c05');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,120,0.9)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
   }
 }
 
@@ -840,7 +951,7 @@ export function draw(ctx, screen, m, time) {
     drawFighter(ctx, m.b, time, fallenB);
   }
   drawSparks(ctx, m);
-  drawHud(ctx, m);
+  drawHud(ctx, m, time);
   drawFloaters(ctx, m);
   drawCombo(ctx, m);
   if (m.phase === PHASE_INTRO) {
