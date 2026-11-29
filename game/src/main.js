@@ -5,7 +5,7 @@
 import { VIEW } from './config.js';
 import { makeMatch, PHASE_KO, PHASE_MATCH, startMatch, stepMatch } from './combat.js';
 import { keyDown, keyUp, makeInputs, readInputs } from './input.js';
-import { draw, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { draw, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, spritesReady } from './render.js';
 import { setMuted, sfx } from './audio.js';
 import { stageShot } from './shots.js';
 
@@ -55,8 +55,12 @@ function startGame() {
 if (shotMode) {
   const staged = stageShot(shotParam, match);
   screen = staged.screen;
-  draw(ctx, screen, match, 0);
-  window.__shotReady = true;
+  // sprites load async; paint only once they are keyed (or failed), so the
+  // screenshot frame shows the photo fighters, never a half-loaded frame
+  spritesReady().then(() => {
+    draw(ctx, screen, match, 0);
+    window.__shotReady = true;
+  });
 } else {
   window.addEventListener('keydown', (event) => {
     if (event.code === 'Enter' && screen === SCREEN_TITLE) {

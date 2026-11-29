@@ -83,8 +83,77 @@ function drawArena(ctx) {
   ctx.fillText('⚔', 640, FLOOR_Y + 49);
 }
 
+// ---- photo sprites: chroma-keyed fighter art (game/assets/*.jpg) ----
+// FROST ONLY is final (John, 29 Nov): frost.jpg is full-body, feet + shoes
+// complete. The current ember.jpg is CUT AT THE SHINS and must NOT ship —
+// P1 uses a mirrored Frost stand-in until the regenerated full-body ember.jpg
+// arrives. Then: drop the new file over game/assets/ember.jpg, set
+// EMBER_SPRITE_PENDING to false, re-shoot. No other code change needed.
+const EMBER_SPRITE_PENDING = true;
+// The JPEGs are shot on pure green (#00FF00); JPEG noise means the green is
+// never exactly pure, so keying uses a greenness ramp with a despill so no
+// green fringe survives at the edges. Keying runs once at load; the cropped,
+// keyed canvas is what drawFighter paints. Until a sprite is ready the
+// code-drawn fighter is used as a fallback (also the offline fallback).
+const SPRITE_H = 300; // on-screen height, ~2.3x the old code-drawn 128px
+const SPRITE_DEFS = {
+  ember: { file: 'ember.jpg', crop: { x: 352, y: 0, w: 684, h: 768 } },
+  frost: { file: 'frost.jpg', crop: { x: 461, y: 7, w: 537, h: 759 } },
+};
+const SPRITES = { ember: null, frost: null };
+let spritesPromise = null;
+
+function chromaKey(img) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g2 = c.getContext('2d');
+  g2.drawImage(img, 0, 0);
+  const data = g2.getImageData(0, 0, c.width, c.height);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i];
+    const g = px[i + 1];
+    const b = px[i + 2];
+    // greenness: how far green sits above both red and blue
+    const d = Math.min(g - r, g - b);
+    if (d <= 28) continue; // solid figure pixel, untouched
+    // despill: pull green down toward the stronger of red/blue
+    const cap = Math.max(r, b) + 12;
+    if (g > cap) px[i + 1] = cap;
+    // feathered alpha ramp: 28..75 greenness fades out over ~1px of JPEG blur
+    px[i + 3] = d >= 75 ? 0 : Math.round(255 * (75 - d) / 47);
+  }
+  g2.putImageData(data, 0, 0);
+  return c;
+}
+
+function loadSprite(id) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        SPRITES[id] = { keyed: chromaKey(img), crop: SPRITE_DEFS[id].crop };
+      } catch {
+        SPRITES[id] = null;
+      }
+      resolve();
+    };
+    img.onerror = () => resolve();
+    img.src = new URL(`../assets/${SPRITE_DEFS[id].file}`, import.meta.url).href;
+  });
+}
+
+/** Resolves once both sprites are keyed (or have failed — never rejects). */
+export function spritesReady() {
+  if (!spritesPromise) {
+    spritesPromise = Promise.all([loadSprite('ember'), loadSprite('frost')]);
+  }
+  return spritesPromise;
+}
+
 /** Draw one fighter: shadow, body, head, limbs, attack limb, block guard, flash. */
-function drawFighter(ctx, f, time) {
+function drawCodeFighter(ctx, f, time) {
   const d = f.def;
   const x = f.x;
   const y = f.y;
@@ -189,6 +258,68 @@ function drawFighter(ctx, f, time) {
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`SPECIAL ${f.specialCooldown.toFixed(1)}s`, cx, y - 14);
+  }
+}
+
+/** Photo-sprite fighter: one static pose, animated with bob/tilt/lunge. */
+function drawFighter(ctx, f, time, fallen = false) {
+  // Ember stand-in while his sprite is pending: mirrored Frost (faces right)
+  const standIn = f.def.id === 'ember' && EMBER_SPRITE_PENDING;
+  const s = standIn ? SPRITES.frost : SPRITES[f.def.id];
+  const flip = standIn;
+  if (!s) {
+    drawCodeFighter(ctx, f, time);
+    return;
+  }
+  const d = f.def;
+  const cx = f.x + d.width / 2;
+  const feetY = f.y + d.height;
+  const h = SPRITE_H;
+  const w = (h * s.crop.w) / s.crop.h;
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(cx, FLOOR_Y + 8, w * 0.55, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (fallen) {
+    // knocked out: lying flat on the floor, head away from the winner
+    ctx.save();
+    ctx.translate(cx, FLOOR_Y + 6);
+    ctx.rotate(-f.facing * 1.45);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -w / 2, -h, w, h);
+    ctx.restore();
+    return;
+  }
+  // idle bob / walk bob
+  const walking = f.onGround && Math.abs(f.vx) > 10;
+  const bob = walking ? Math.sin(f.walkPhase) * 3 : Math.sin(time * 1.8 + (d.id === 'frost' ? 2 : 0)) * 2;
+  // lunge + lean into an attack, lean back while blocking, slight idle sway
+  let lunge = 0;
+  let tilt = Math.sin(time * 1.8 + (d.id === 'frost' ? 2 : 0)) * 0.012;
+  if (f.attack !== null) {
+    const move = MOVES[f.attack.name];
+    const ext = f.attack.t < move.startup ? 0.3
+      : f.attack.t < move.startup + move.active ? 1 : 0.5;
+    lunge = f.facing * 22 * ext;
+    tilt = f.facing * 0.06 * ext;
+  } else if (f.blocking) {
+    tilt = -f.facing * 0.05;
+    lunge = -f.facing * 6;
+  }
+  ctx.save();
+  ctx.translate(cx + lunge, feetY + bob * 0.3);
+  ctx.rotate(tilt);
+  if (flip) ctx.scale(-1, 1);
+  if (f.flash > 0) ctx.filter = 'brightness(2.6) saturate(0.2)';
+  ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -w / 2, -h, w, h);
+  ctx.restore();
+  // special cooldown text above the sprite's head
+  if (f.specialCooldown > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`SPECIAL ${f.specialCooldown.toFixed(1)}s`, cx, feetY - h - 12);
   }
 }
 
@@ -335,6 +466,24 @@ function drawTitle(ctx, time) {
 function drawWinner(ctx, m) {
   drawArena(ctx);
   const w = m.winner;
+  // the champion poses on the floor, left of the text
+  if (w) {
+    const standIn = w.def.id === 'ember' && EMBER_SPRITE_PENDING;
+    const s = standIn ? SPRITES.frost : SPRITES[w.def.id];
+    if (s) {
+      const h = 340;
+      const sw = (h * s.crop.w) / s.crop.h;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(250, FLOOR_Y + 8, sw * 0.55, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(250, FLOOR_Y);
+      if (standIn) ctx.scale(-1, 1);
+      ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -sw / 2, -h, sw, h);
+      ctx.restore();
+    }
+  }
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = w ? w.def.glow : '#fff';
@@ -371,8 +520,18 @@ export function draw(ctx, screen, m, time) {
     return;
   }
   drawArena(ctx);
-  drawFighter(ctx, m.a, time);
-  drawFighter(ctx, m.b, time);
+  const fallenA = m.phase === PHASE_KO && m.winner === m.b;
+  const fallenB = m.phase === PHASE_KO && m.winner === m.a;
+  // attacker on top: at close range the wide sprites overlap, and the one
+  // throwing the punch must stay visible instead of being hidden behind
+  const aAttacks = m.a.attack !== null && m.b.attack === null;
+  if (aAttacks) {
+    drawFighter(ctx, m.b, time, fallenB);
+    drawFighter(ctx, m.a, time, fallenA);
+  } else {
+    drawFighter(ctx, m.a, time, fallenA);
+    drawFighter(ctx, m.b, time, fallenB);
+  }
   drawSparks(ctx, m);
   drawHud(ctx, m);
   if (m.phase === PHASE_INTRO) {
