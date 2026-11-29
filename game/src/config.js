@@ -1,61 +1,47 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// EMBERCLASH — shared constants for the arena, fighters and combat tuning.
+// All numbers are in logical canvas units (1280 x 720) and seconds.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const VIEW = { width: 1280, height: 720 };
+export const FLOOR_Y = 620; // top edge of the arena floor
+export const GRAVITY = 2600;
+export const WALK_SPEED = 340;
+export const JUMP_SPEED = 980;
+export const ROUND_TIME = 99;
+export const ROUNDS_TO_WIN = 2;
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+export const FIGHTER_DEFS = {
+  ember: {
+    id: 'ember',
+    name: 'EMBER',
+    title: 'The Ash Brawler',
+    body: '#e2482a',
+    dark: '#8f1d10',
+    trim: '#ffb347',
+    glow: '#ff7a3c',
+    width: 64,
+    height: 128,
+    bulky: true,
+  },
+  frost: {
+    id: 'frost',
+    name: 'FROST',
+    title: 'The Pale Duelist',
+    body: '#3fa7e8',
+    dark: '#144a7d',
+    trim: '#cfeeff',
+    glow: '#7fd4ff',
+    width: 54,
+    height: 132,
+    bulky: false,
+  },
 };
 
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+// move: startup (s) / active (s) / recovery (s) / damage / reach (px) / knockback (px/s)
+export const MOVES = {
+  jab: { startup: 0.06, active: 0.08, recovery: 0.14, damage: 6, reach: 78, knock: 180, hitstop: 0.05 },
+  kick: { startup: 0.11, active: 0.10, recovery: 0.22, damage: 10, reach: 108, knock: 320, hitstop: 0.07 },
+  special: { startup: 0.22, active: 0.16, recovery: 0.38, damage: 18, reach: 190, knock: 560, hitstop: 0.11, cooldown: 3.0 },
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const BLOCK_CHIP = 1; // chip damage when a hit lands on a guard
+export const MAX_HEALTH = 100;

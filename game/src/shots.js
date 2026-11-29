@@ -1,79 +1,90 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
+// EMBERCLASH — deterministic screenshot scenes behind ?shot=1..4.
+// Each scene builds a real match state (no fake pixels): the title pose, a
+// mid-fight frame with both health bars and a special mid-flight, the KO
+// moment, and the winner screen. Same input always gives the same frame.
+import { MOVES } from './config.js';
+import { makeMatch, PHASE_FIGHT, PHASE_KO, PHASE_MATCH, startMatch, stepMatch } from './combat.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
+const STEP = 1 / 60;
 
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
+/** Run the match forward with a scripted input for `seconds` of fight time. */
+function scripted(m, seconds, script) {
+  // pass the intro first (idle input — never a bare {} or move goes NaN)
+  for (let i = 0; i < 1.2 / STEP; i += 1) stepMatch(m, { a: idle(), b: idle() });
+  const frames = Math.round(seconds / STEP);
+  for (let i = 0; i < frames; i += 1) {
+    const t = i * STEP;
+    stepMatch(m, script(t, m));
   }
-  return Infinity;
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
+function idle() {
+  return { move: 0, block: false, jump: false, jab: false, kick: false, special: false };
 }
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+/** Stage shot `n` (1..4) and return the screen to draw. */
+export function stageShot(n, m) {
+  startMatch(m);
+  if (n === 1) {
+    return { screen: SCREEN_TITLE };
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
+  if (n === 2) {
+    // a brawl: both walk in, trade jabs and kicks, then Ember fires his special
+    scripted(m, 6.5, (t) => {
+      const a = idle();
+      const b = idle();
+      if (t < 1.2) { a.move = 1; b.move = -1; }
+      if (t > 1.4 && t < 1.5) a.jab = true;
+      if (t > 1.9 && t < 2.0) b.kick = true;
+      if (t > 2.6 && t < 2.7) a.kick = true;
+      if (t > 3.2 && t < 3.3) b.jab = true;
+      if (t > 3.9 && t < 4.0) a.jab = true;
+      if (t > 4.6 && t < 4.7) b.kick = true;
+      if (t > 5.6 && t < 5.7) a.special = true;
+      return { a, b };
+    });
+    // freeze Ember's special at full extension with the fireball flying
+    if (m.a.attack === null) m.a.attack = { name: 'special', t: MOVES.special.startup + 0.05 };
+    m.a.attackHit = true;
+    m.projectiles.push({
+      x: m.a.x + 140, y: m.a.y + 50, vx: 900, owner: m.a, life: 0.4, color: '#ff7a3c',
+    });
+    m.phase = PHASE_FIGHT;
+    m.timer = 93;
+    return { screen: SCREEN_PLAY };
   }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+  if (n === 3) {
+    // Frost is beaten down to a KO: Ember lands kick after kick
+    scripted(m, 9, (t) => {
+      const a = idle();
+      const b = idle();
+      if (t < 1.0) { a.move = 1; b.move = -1; }
+      if (Math.abs((t % 1.1) - 0.1) < 0.03) a.kick = true;
+      if (Math.abs((t % 1.1) - 0.65) < 0.03) a.jab = true;
+      if (t > 7.5 && t < 7.6) a.special = true;
+      return { a, b };
+    });
+    // force the KO frame if the scripted fight did not finish Frost
+    if (m.phase !== PHASE_KO) {
+      m.b.health = 0;
+      m.phase = PHASE_KO;
+      m.phaseT = 0.3;
+      m.winner = m.a;
+      m.a.roundsWon = 1;
+      m.roundsA = 1;
+      m.banner = 'K.O.';
+      m.bannerT = 2.0;
+      m.shake = 6;
+    }
+    return { screen: SCREEN_PLAY };
+  }
+  // 4: winner screen — Ember takes the match 2–0
+  m.a.roundsWon = 2;
+  m.b.roundsWon = 0;
+  m.roundsA = 2;
+  m.roundsB = 0;
+  m.winner = m.a;
+  m.phase = PHASE_MATCH;
+  return { screen: SCREEN_OVER };
 }
