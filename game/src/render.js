@@ -647,79 +647,12 @@ function drawHud(ctx, m, time = 0) {
   drawPowerMeter(ctx, 1280 - 118 - (8 * 24 + 7 * 4), 678, 1 - Math.max(0, m.b.specialCooldown) / cd, true, 'POWER');
 }
 
-// On-screen attack buttons — P1 (Ember) ONLY, bottom-right, standard mobile
-// game layout (John, 29 Nov — P2/Frost stays keyboard-only). One row of two
-// above the right POWER meter (y 632..670 vs meter y 678..696): clear of the
-// fighters (feet end at FLOOR_Y 620), the HP bars (top) and both POWER meters.
-// Same Tekken-HUD look as the rest: dark fill, gold outline. The SKILL
-// special itself stays in the game (keyboard H fires it, cooldown + POWER
-// meter unchanged) — only its on-screen button was removed (John, 29 Nov
-// ~23:10 WIB). The two remaining buttons sit centred where the three were
-// (row span x 992..1266). Canvas-drawn, so they scale with the game and show
-// up in ?shot frames exactly as in play; hit-testing is hitButton() on
-// logical 1280x720 coordinates.
-const BTN_W = 86;
-const BTN_H = 38;
-const BTN_Y = 632;
-const BTN_GAP = 8;
-const BTN_RIGHT = 14;
-// Centre the two-button row (2*86 + 8 = 180) inside the old three-button
-// span (3*86 + 2*8 = 274): 47px inset from the old left edge.
-const BTN_ROW_LEFT = VIEW.width - BTN_RIGHT - (3 * BTN_W + 2 * BTN_GAP) + 47;
-export const BUTTONS = [
-  { player: 'a', action: 'jab', label: 'JAB', key: 'F' },
-  { player: 'a', action: 'kick', label: 'KICK', key: 'G' },
-].map((b, i) => ({
-  ...b,
-  x: BTN_ROW_LEFT + i * (BTN_W + BTN_GAP),
-  y: BTN_Y, w: BTN_W, h: BTN_H,
-}));
-
-/** Logical-coordinate hit test for the on-screen buttons; null when no hit. */
-export function hitButton(x, y) {
-  for (const b of BUTTONS) {
-    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) {
-      return { player: b.player, action: b.action };
-    }
-  }
-  return null;
-}
-
-// Press flash: main.js notes the game-time of a tap so the button lights up
-// for one beat, the same feedback a key press gets from the attack itself.
-let buttonFlash = null;
-export function noteButtonPress(action, time) {
-  buttonFlash = { action, t: time };
-}
-
-function drawButtons(ctx, m, time) {
-  // owner tag, centred above the row: the strip left of the buttons is
-  // empty floor in the fight shot but Frost's fallen body crosses it in the
-  // KO shot, so the tag rides above the buttons instead, clear in both.
-  ctx.save();
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 13px sans-serif';
-  ctx.fillStyle = '#ffb347';
-  ctx.fillText('P1 · EMBER', VIEW.width - BTN_RIGHT, BTN_Y - 12);
-  for (const b of BUTTONS) {
-    const flashing = buttonFlash && buttonFlash.action === b.action && time - buttonFlash.t < 0.15;
-    roundRect(ctx, b.x, b.y, b.w, b.h, 8);
-    ctx.fillStyle = flashing ? 'rgba(122,62,12,0.95)' : 'rgba(12,7,5,0.85)';
-    ctx.fill();
-    ctx.lineWidth = flashing ? 3 : 2;
-    ctx.strokeStyle = flashing ? '#ffd76a' : '#ffb347';
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff';
-    ctx.font = '900 18px sans-serif';
-    ctx.fillText(b.label, b.x + b.w / 2, b.y + 15);
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.fillText(`key ${b.key}`, b.x + b.w / 2, b.y + 30);
-  }
-  ctx.restore();
-}
+// No on-screen buttons: controls are keyboard-only (John, 29 Nov ~23:22 WIB).
+// Attacks stay fully playable via keyboard — F/G/H Ember, Numpad 1/2/3 (or
+// , . /) Frost, special on H / Numpad 3 with its cooldown + POWER meters
+// unchanged. The footer hint in draw() below is the only on-screen control
+// text. The JAB/KICK buttons (and the earlier SKILL button) were removed
+// entirely: no button drawing and no hit-testing anywhere.
 
 // Impact text: heavy italic condensed type with a vertical gradient fill,
 // thick black outline, thin white inner stroke and a hot glow. Canvas system
@@ -986,7 +919,6 @@ export function draw(ctx, screen, m, time) {
   }
   drawSparks(ctx, m);
   drawHud(ctx, m, time);
-  drawButtons(ctx, m, time);
   drawFloaters(ctx, m);
   drawCombo(ctx, m);
   if (m.phase === PHASE_INTRO) {

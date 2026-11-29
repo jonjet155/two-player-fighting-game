@@ -4,8 +4,8 @@
 // scene instead of the title and sets window.__shotReady once painted.
 import { VIEW } from './config.js';
 import { makeMatch, PHASE_KO, PHASE_MATCH, startMatch, stepMatch } from './combat.js';
-import { keyDown, keyUp, makeInputs, pressButton, readInputs } from './input.js';
-import { draw, hitButton, noteButtonPress, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, spritesReady, stageReady } from './render.js';
+import { keyDown, keyUp, makeInputs, readInputs } from './input.js';
+import { draw, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, spritesReady, stageReady } from './render.js';
 import { setMuted, sfx } from './audio.js';
 import { stageShot } from './shots.js';
 
@@ -93,20 +93,7 @@ if (shotMode) {
   });
   window.addEventListener('keyup', (event) => keyUp(inputs, event.code));
 
-  // On-screen attack buttons (P1/Ember only, bottom-right): mouse + touch via
-  // pointerdown, same edge-triggered attack as the keyboard keys. Keyboard
-  // keeps working exactly as before.
-  canvas.addEventListener('pointerdown', (event) => {
-    if (screen !== SCREEN_PLAY) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width * VIEW.width;
-    const y = (event.clientY - rect.top) / rect.height * VIEW.height;
-    const hit = hitButton(x, y);
-    if (!hit) return;
-    event.preventDefault();
-    pressButton(inputs, hit.player, hit.action);
-    noteButtonPress(hit.action, time);
-  });
+  // No on-screen buttons: keyboard-only controls (John, 29 Nov ~23:22 WIB).
 
   let last = performance.now();
   let acc = 0;
