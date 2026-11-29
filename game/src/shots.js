@@ -48,9 +48,15 @@ export function stageShot(n, m) {
     // brawl they walk through each other and end up stacked in one doubled
     // figure. Staging only (not mechanics): pull them apart around their
     // midpoint to a readable clash distance, both lunging in.
+    // Half-distance 300 (was 155): the attack sprites are wide on screen
+    // (Ember ~411px, Frost ~542px, plus a 22px lunge each toward the
+    // other), so 155 left a ~210px sprite-box overlap and Frost's slash
+    // covered Ember. At 300 the drawn boxes are Ember 187..598 and Frost
+    // 678..1220 around mid ~671 — ~80px of clear empty space between the
+    // extended fist and the rapier tip, neither fighter covering the other.
     const mid = (m.a.x + m.a.def.width / 2 + m.b.x + m.b.def.width / 2) / 2;
-    m.a.x = mid - 155 - m.a.def.width / 2;
-    m.b.x = mid + 155 - m.b.def.width / 2;
+    m.a.x = mid - 300 - m.a.def.width / 2;
+    m.b.x = mid + 300 - m.b.def.width / 2;
     // freeze BOTH mid-attack at full extension: Ember's lunging punch and
     // Frost's lunging rapier slash (frost-attack.jpg). No special, no
     // projectile, no giant fireball — the fireball stays a live-play
