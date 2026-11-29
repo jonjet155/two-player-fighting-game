@@ -99,7 +99,9 @@ function resolveAttack(m, atk, def) {
   const blocked = def.blocking && def.onGround && def.facing === -atk.facing;
   if (blocked) {
     def.health = Math.max(0, def.health - BLOCK_CHIP);
-    addSparks(m, midX, midY, '#9fd8ff', 8, false);
+    // guard spark burst (visual only): ice-blue + white guard flash
+    addSparks(m, midX, midY, '#9fd8ff', 14, false);
+    addSparks(m, midX, midY, '#ffffff', 5, false);
     m.hitstop = Math.max(m.hitstop, 0.03);
     m.shake = Math.max(m.shake, 3);
     // chip damage floats, but a blocked hit never extends a combo
@@ -109,8 +111,11 @@ function resolveAttack(m, atk, def) {
     def.vx = atk.facing * move.knock;
     def.vy = -120;
     def.onGround = false;
-    def.flash = 0.18;
+    // white hit flash on impact (visual only): longer + a white spark
+    // burst on a special, the standard flash on anything else
+    def.flash = atk.attack.name === 'special' ? 0.3 : 0.18;
     addSparks(m, midX, midY, atk.def.glow, 16, atk.attack.name === 'special');
+    if (atk.attack.name === 'special') addSparks(m, midX, midY, '#ffffff', 12, true);
     m.hitstop = Math.max(m.hitstop, move.hitstop);
     m.shake = Math.max(m.shake, atk.attack.name === 'special' ? 9 : 5);
     // display-only combo + floating damage number (mechanics untouched)

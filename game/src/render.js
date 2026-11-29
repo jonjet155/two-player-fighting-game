@@ -333,6 +333,7 @@ function drawCodeFighter(ctx, f, time) {
     ctx.fillRect(6, -80, 12, 42);
   }
   ctx.restore();
+  drawGuardShield(ctx, f, cx, y + h, h, w);
   // special cooldown ring above the fighter
   if (f.specialCooldown > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -340,6 +341,28 @@ function drawCodeFighter(ctx, f, time) {
     ctx.textAlign = 'center';
     ctx.fillText(`SPECIAL ${f.specialCooldown.toFixed(1)}s`, cx, y - 14);
   }
+}
+
+/** Guard shield (visual only): a translucent energy arc in front of a
+ * blocking fighter, so a block reads instantly in live play. `w`/`h` are
+ * the on-screen sprite size, `feetY` the floor contact. */
+function drawGuardShield(ctx, f, cx, feetY, h, w) {
+  if (!f.blocking) return;
+  const fx = cx + f.facing * (w * 0.42);
+  const cy = feetY - h * 0.55;
+  const g = ctx.createLinearGradient(fx - 26, 0, fx + 26, 0);
+  g.addColorStop(0, 'rgba(127,212,255,0)');
+  g.addColorStop(0.5, 'rgba(160,220,255,0.4)');
+  g.addColorStop(1, 'rgba(127,212,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(fx, cy, 26, h * 0.52, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(220,245,255,0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(fx, cy, 26, h * 0.52, 0, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 /** Photo-sprite fighter: one static pose, animated with bob/tilt/lunge. */
@@ -393,6 +416,7 @@ function drawFighter(ctx, f, time, fallen = false) {
   if (f.flash > 0) ctx.filter = 'brightness(2.6) saturate(0.2)';
   ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -w / 2, -h, w, h);
   ctx.restore();
+  drawGuardShield(ctx, f, cx + lunge, feetY + bob * 0.3, h, w);
   // special cooldown text above the sprite's head
   if (f.specialCooldown > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -739,7 +763,7 @@ function drawFloaters(ctx, m) {
   ctx.restore();
 }
 
-function drawBanner(ctx, text, sub, big) {
+function drawBanner(ctx, text, sub, big, subPos) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -752,7 +776,14 @@ function drawBanner(ctx, text, sub, big) {
   if (sub) {
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 28px sans-serif';
-    ctx.fillText(sub, 640, 372);
+    if (subPos) {
+      // sub line moved clear of the fighters (shot 3: "EMBER takes the
+      // round" used to sit on Ember's head at centre 372)
+      ctx.textAlign = subPos.align || 'center';
+      ctx.fillText(sub, subPos.x, subPos.y);
+    } else {
+      ctx.fillText(sub, 640, 372);
+    }
   }
   ctx.restore();
 }
@@ -785,10 +816,69 @@ function drawSparks(ctx, m) {
     ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Staging-only fist burst (set by shots.js, never by gameplay): a SMALL
-  // fire burst on Ember's flaming fist for shot 2 — 72px wide, no trail,
-  // never covering Frost. The big fireball lives only in live play, as
-  // Ember's special projectile (drawn above).
+  // Staging-only clash burst (set by shots.js, never by gameplay): the
+  // fire-meets-ice impact for shot 2 — a white-hot core + additive
+  // fireball + radiating hit sparks at the exact contact point, drawn
+  // over the gap between the two lunging fighters. Deterministic (no
+  // Math.random), so the frozen frame is identical every shoot.
+  if (m.stagingFx && m.stagingFx.kind === 'clash') {
+    const fx = m.stagingFx;
+    // outer glow
+    const glow = ctx.createRadialGradient(fx.x, fx.y, 10, fx.x, fx.y, 150);
+    glow.addColorStop(0, 'rgba(255,220,120,0.75)');
+    glow.addColorStop(0.45, 'rgba(255,140,50,0.45)');
+    glow.addColorStop(1, 'rgba(255,90,31,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 150, 0, Math.PI * 2);
+    ctx.fill();
+    // radiating spark streaks: fire gold + ice blue, deterministic
+    const rays = 14;
+    for (let i = 0; i < rays; i += 1) {
+      const ang = (i / rays) * Math.PI * 2 + 0.22;
+      const len = 95 + ((i * 53) % 70);
+      const x1 = fx.x + Math.cos(ang) * 42;
+      const y1 = fx.y + Math.sin(ang) * 42;
+      const x2 = fx.x + Math.cos(ang) * (42 + len);
+      const y2 = fx.y + Math.sin(ang) * (42 + len);
+      ctx.strokeStyle = i % 3 === 2 ? 'rgba(127,212,255,0.95)'
+        : i % 3 === 1 ? 'rgba(255,179,71,0.95)' : 'rgba(255,247,214,0.95)';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x2, y2, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // burning heart: real fireball art, additive
+    drawFireball(ctx, fx.x, fx.y, 210, 0.95);
+    // white-hot core
+    const core = ctx.createRadialGradient(fx.x, fx.y, 2, fx.x, fx.y, 58);
+    core.addColorStop(0, 'rgba(255,255,255,0.98)');
+    core.addColorStop(0.45, 'rgba(255,240,180,0.9)');
+    core.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 58, 0, Math.PI * 2);
+    ctx.fill();
+    // shockwave rings
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 78, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,200,90,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 104, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Legacy staging-only fist burst (kept for compatibility; shot 2 now
+  // uses the 'clash' kind above).
   if (m.stagingFx && m.stagingFx.kind === 'fist') {
     const fx = m.stagingFx;
     if (!drawFireball(ctx, fx.x, fx.y, 72, 0.95)) {
@@ -850,7 +940,7 @@ function drawTitle(ctx, time) {
   ctx.restore();
 }
 
-function drawWinner(ctx, m) {
+function drawWinner(ctx, m, time) {
   drawArena(ctx);
   const w = m.winner;
   // the champion poses on the floor, left of the text
@@ -859,6 +949,8 @@ function drawWinner(ctx, m) {
     if (s) {
       const h = 340;
       const sw = (h * s.crop.w) / s.crop.h;
+      // ember glow behind the champion
+      drawFireball(ctx, 250, 420, 150, 0.45);
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath();
       ctx.ellipse(250, FLOOR_Y + 8, sw * 0.55, 9, 0, 0, Math.PI * 2);
@@ -866,6 +958,23 @@ function drawWinner(ctx, m) {
       ctx.save();
       ctx.translate(250, FLOOR_Y);
       ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -sw / 2, -h, sw, h);
+      ctx.restore();
+    }
+  }
+  // the defeated duelist lies on the floor, right side (shot 4's dead
+  // empty space), under an ember burst + confetti
+  if (m.b && w === m.a) {
+    drawFighter(ctx, m.b, time, true);
+    drawFireball(ctx, 940, 545, 200, 0.9);
+    const confetti = ['#ffd76a', '#ff5f8f', '#7fd4ff', '#ffffff', '#ff7a3c'];
+    for (let i = 0; i < 26; i += 1) {
+      const px = 700 + ((i * 173) % 540);
+      const py = 120 + ((i * 97) % 260);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate((((i * 47) % 180) * Math.PI) / 180);
+      ctx.fillStyle = confetti[i % confetti.length];
+      ctx.fillRect(-5, -3, 10, 6);
       ctx.restore();
     }
   }
@@ -900,7 +1009,7 @@ export function draw(ctx, screen, m, time) {
     return;
   }
   if (screen === SCREEN_OVER) {
-    drawWinner(ctx, m);
+    drawWinner(ctx, m, time);
     ctx.restore();
     return;
   }
@@ -926,7 +1035,8 @@ export function draw(ctx, screen, m, time) {
   } else if (m.bannerT > 0 && m.phase === PHASE_FIGHT) {
     drawBanner(ctx, m.banner, null, false);
   } else if (m.phase === PHASE_KO) {
-    drawBanner(ctx, m.banner, m.winner ? `${m.winner.def.name} takes the round` : null, true);
+    // sub line top-left, clear of Ember's head (was centred at 372, on it)
+    drawBanner(ctx, m.banner, m.winner ? `${m.winner.def.name} takes the round` : null, true, { x: 90, y: 150, align: 'left' });
   }
   if (m.phase === PHASE_FIGHT) {
     ctx.fillStyle = 'rgba(255,255,255,0.55)';

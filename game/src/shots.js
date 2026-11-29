@@ -68,23 +68,25 @@ export function stageShot(n, m) {
     m.b.attack = { name: 'jab', t: ext };
     m.a.attackHit = true;
     m.b.attackHit = true;
-    // staging-only showcase: a 3-hit combo in progress, damage numbers on
-    // Frost's torso (legs stay clear), and at most a SMALL fire burst on
-    // Ember's flaming fist (drawn from m.stagingFx, never from gameplay).
-    // The combo counter + damage numbers are staged display state; the
-    // scripted brawl above already landed real hits, this just freezes the
-    // frame at its clearest moment.
-    m.combo.a = { hits: 3, dmg: 34, idle: 0 };
+    // staging-only showcase: a 5-hit combo in progress, damage numbers ON
+    // the fire-meets-ice impact point, and a big white-hot clash burst
+    // with radiating sparks where fist meets rapier (drawn from
+    // m.stagingFx, never from gameplay). The combo counter + damage
+    // numbers are staged display state; the scripted brawl above already
+    // landed real hits, this just freezes the frame at its clearest moment.
+    m.combo.a = { hits: 5, dmg: 62, idle: 0 };
     m.combo.b = { hits: 0, dmg: 0, idle: 0 };
     // clear the scripted brawl's leftover sparks / damage numbers so the
-    // frozen frame shows only the two staged numbers, on Frost's torso
+    // frozen frame shows only the two staged numbers, on the impact
     m.floaters = [];
     m.sparks = [];
     m.floaters.push(
-      { x: m.b.x + 10, y: m.b.y - 30, text: '18', life: 0.9, color: '#ffd76a', big: true },
-      { x: m.b.x + 80, y: m.b.y + 10, text: '10', life: 0.7, color: '#fff', big: false },
+      { x: mid - 6, y: 372, text: '24', life: 0.9, color: '#ffd76a', big: true },
+      { x: mid + 62, y: 492, text: '18', life: 0.7, color: '#fff', big: false },
     );
-    m.stagingFx = { kind: 'fist', x: m.a.x + m.a.def.width / 2 + 150, y: m.a.y + m.a.def.height - 202 };
+    // impact point: midway between Ember's extended fist and Frost's
+    // rapier tip, at fist height — the clash burst lands exactly there
+    m.stagingFx = { kind: 'clash', x: mid, y: 432 };
     m.phase = PHASE_FIGHT;
     m.timer = 93;
     return { screen: SCREEN_PLAY };
@@ -120,6 +122,10 @@ export function stageShot(n, m) {
   m.roundsA = 2;
   m.roundsB = 0;
   m.winner = m.a;
+  // defeated Frost lies on the floor, right side — pulled left from his
+  // default x so the fallen sprite is not clipped by the frame edge
+  m.b.x = 850;
+  m.b.facing = -1;
   m.phase = PHASE_MATCH;
   return { screen: SCREEN_OVER };
 }
