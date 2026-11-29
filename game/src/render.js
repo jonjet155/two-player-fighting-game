@@ -648,25 +648,30 @@ function drawHud(ctx, m, time = 0) {
 }
 
 // On-screen attack buttons — P1 (Ember) ONLY, bottom-right, standard mobile
-// game layout (John, 29 Nov — P2/Frost stays keyboard-only). One row of three
+// game layout (John, 29 Nov — P2/Frost stays keyboard-only). One row of two
 // above the right POWER meter (y 632..670 vs meter y 678..696): clear of the
 // fighters (feet end at FLOOR_Y 620), the HP bars (top) and both POWER meters.
-// Same Tekken-HUD look as the rest: dark fill, gold outline. SKILL dims while
-// the special is on cooldown and lights up gold when ready. Canvas-drawn, so
-// they scale with the game and show up in ?shot frames exactly as in play;
-// hit-testing is hitButton() on logical 1280x720 coordinates.
+// Same Tekken-HUD look as the rest: dark fill, gold outline. The SKILL
+// special itself stays in the game (keyboard H fires it, cooldown + POWER
+// meter unchanged) — only its on-screen button was removed (John, 29 Nov
+// ~23:10 WIB). The two remaining buttons sit centred where the three were
+// (row span x 992..1266). Canvas-drawn, so they scale with the game and show
+// up in ?shot frames exactly as in play; hit-testing is hitButton() on
+// logical 1280x720 coordinates.
 const BTN_W = 86;
 const BTN_H = 38;
 const BTN_Y = 632;
 const BTN_GAP = 8;
 const BTN_RIGHT = 14;
+// Centre the two-button row (2*86 + 8 = 180) inside the old three-button
+// span (3*86 + 2*8 = 274): 47px inset from the old left edge.
+const BTN_ROW_LEFT = VIEW.width - BTN_RIGHT - (3 * BTN_W + 2 * BTN_GAP) + 47;
 export const BUTTONS = [
   { player: 'a', action: 'jab', label: 'JAB', key: 'F' },
   { player: 'a', action: 'kick', label: 'KICK', key: 'G' },
-  { player: 'a', action: 'special', label: 'SKILL', key: 'H' },
 ].map((b, i) => ({
   ...b,
-  x: VIEW.width - BTN_RIGHT - (3 - i) * BTN_W - (2 - i) * BTN_GAP,
+  x: BTN_ROW_LEFT + i * (BTN_W + BTN_GAP),
   y: BTN_Y, w: BTN_W, h: BTN_H,
 }));
 
@@ -698,19 +703,15 @@ function drawButtons(ctx, m, time) {
   ctx.fillStyle = '#ffb347';
   ctx.fillText('P1 · EMBER', VIEW.width - BTN_RIGHT, BTN_Y - 12);
   for (const b of BUTTONS) {
-    const cooling = b.action === 'special' && m.a.specialCooldown > 0;
     const flashing = buttonFlash && buttonFlash.action === b.action && time - buttonFlash.t < 0.15;
     roundRect(ctx, b.x, b.y, b.w, b.h, 8);
-    ctx.fillStyle = flashing ? 'rgba(122,62,12,0.95)'
-      : cooling ? 'rgba(12,7,5,0.6)' : 'rgba(12,7,5,0.85)';
+    ctx.fillStyle = flashing ? 'rgba(122,62,12,0.95)' : 'rgba(12,7,5,0.85)';
     ctx.fill();
     ctx.lineWidth = flashing ? 3 : 2;
-    ctx.strokeStyle = cooling ? 'rgba(255,179,71,0.45)' : flashing ? '#ffd76a' : '#ffb347';
+    ctx.strokeStyle = flashing ? '#ffd76a' : '#ffb347';
     ctx.stroke();
     ctx.textAlign = 'center';
-    ctx.fillStyle = b.action === 'special'
-      ? (cooling ? 'rgba(255,215,106,0.55)' : '#ffd76a')
-      : (cooling ? 'rgba(255,255,255,0.55)' : '#fff');
+    ctx.fillStyle = '#fff';
     ctx.font = '900 18px sans-serif';
     ctx.fillText(b.label, b.x + b.w / 2, b.y + 15);
     ctx.font = 'bold 10px sans-serif';
