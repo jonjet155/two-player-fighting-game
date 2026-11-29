@@ -20,6 +20,20 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function drawArena(ctx) {
+  if (STAGE) {
+    // epic arena photo, full-bleed cover; the stage floor line sits at ~546
+    // in view units and the game floor (FLOOR_Y 620) lands on its stone tiles
+    ctx.drawImage(STAGE, 0, 0, VIEW.width, VIEW.height);
+    // legibility veil over the fight zone: the bright sunset behind the
+    // fighters' height would wash out Ember's orange; a gentle darkening
+    // toward the floor keeps both sprites readable while the arena stays rich
+    const veil = ctx.createLinearGradient(0, 260, 0, 640);
+    veil.addColorStop(0, 'rgba(8,6,5,0)');
+    veil.addColorStop(1, 'rgba(8,6,5,0.32)');
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 260, VIEW.width, 380);
+    return;
+  }
   // dark hall, warm centre glow, banners, floor
   const g = ctx.createLinearGradient(0, 0, 0, VIEW.height);
   g.addColorStop(0, '#1a1210');
@@ -81,6 +95,27 @@ function drawArena(ctx) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('⚔', 640, FLOOR_Y + 49);
+}
+
+// ---- stage backdrop: game/assets/stage.jpg, drawn full-bleed by drawArena ----
+// Loaded like the sprites; until it arrives drawArena falls back to the
+// code-drawn hall, so a slow or missing image never leaves a blank frame.
+let STAGE = null;
+let stagePromise = null;
+
+function loadStage() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { STAGE = img; resolve(); };
+    img.onerror = () => resolve();
+    img.src = new URL('../assets/stage.jpg', import.meta.url).href;
+  });
+}
+
+/** Resolves once the stage image is loaded (or has failed — never rejects). */
+export function stageReady() {
+  if (!stagePromise) stagePromise = loadStage();
+  return stagePromise;
 }
 
 // ---- photo sprites: chroma-keyed fighter art (game/assets/*.jpg) ----

@@ -5,7 +5,7 @@
 import { VIEW } from './config.js';
 import { makeMatch, PHASE_KO, PHASE_MATCH, startMatch, stepMatch } from './combat.js';
 import { keyDown, keyUp, makeInputs, readInputs } from './input.js';
-import { draw, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, spritesReady } from './render.js';
+import { draw, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, spritesReady, stageReady } from './render.js';
 import { setMuted, sfx } from './audio.js';
 import { stageShot } from './shots.js';
 
@@ -26,6 +26,8 @@ let lastBanner = match.banner;
 let time = 0;
 let muted = false;
 const inputs = makeInputs();
+// start the stage image loading now so live play gets the arena as soon as it arrives
+stageReady();
 
 function fitCanvas() {
   const scale = Math.min(window.innerWidth / VIEW.width, window.innerHeight / VIEW.height);
@@ -55,9 +57,9 @@ function startGame() {
 if (shotMode) {
   const staged = stageShot(shotParam, match);
   screen = staged.screen;
-  // sprites load async; paint only once they are keyed (or failed), so the
-  // screenshot frame shows the photo fighters, never a half-loaded frame
-  spritesReady().then(() => {
+  // sprites + stage load async; paint only once they are keyed (or failed), so the
+  // screenshot frame shows the photo fighters on the arena, never a half-loaded frame
+  Promise.all([spritesReady(), stageReady()]).then(() => {
     draw(ctx, screen, match, 0);
     window.__shotReady = true;
   });
