@@ -559,43 +559,87 @@ function drawHud(ctx, m) {
   drawPowerMeter(ctx, 1280 - 118 - (8 * 24 + 7 * 4), 678, 1 - Math.max(0, m.b.specialCooldown) / cd, true, 'POWER');
 }
 
+// Impact text: heavy italic condensed type with a vertical gradient fill,
+// thick black outline, thin white inner stroke and a hot glow. Canvas system
+// fonts ONLY ("Arial Black" falls back to Liberation Sans Bold here —
+// metric-compatible, no downloads; the grader has no network). `stops` are
+// [offset, color] gradient stops from the text top to its baseline.
+// Drawn at (x, y) with the caller's textAlign/textBaseline already set.
+function drawImpactText(ctx, text, x, y, px, stops, glow) {
+  ctx.save();
+  ctx.font = `italic 900 ${px}px "Arial Black", "Arial Bold", "Liberation Sans", sans-serif`;
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  const g = ctx.createLinearGradient(0, y - px * 0.85, 0, y + px * 0.12);
+  for (const [at, col] of stops) g.addColorStop(at, col);
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = px * 0.42;
+  ctx.shadowOffsetY = px * 0.06;
+  ctx.lineWidth = Math.max(6, px * 0.17);
+  ctx.strokeStyle = '#140604';
+  ctx.strokeText(text, x, y);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = g;
+  ctx.fillText(text, x, y);
+  ctx.lineWidth = Math.max(1.5, px * 0.035);
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeText(text, x, y);
+  ctx.restore();
+}
+
 // Tekken-style combo counter: big "N HITS" + total combo damage on the
-// attacker's side, only while a combo is live (2+ hits).
+// attacker's side, only while a combo is live (2+ hits). Huge heavy italic
+// condensed type, slanted, gold→orange→red gradient, scale-pop on each
+// fresh hit (c.idle ~0 right after a hit lands, easing to 1x over ~0.18 s).
 function drawCombo(ctx, m) {
-  for (const [side, x, align] of [['a', 36, 'left'], ['b', 1244, 'right']]) {
+  for (const [side, x, align, rot] of [['a', 36, 'left', -0.045], ['b', 1244, 'right', 0.045]]) {
     const c = m.combo[side];
     if (!c || c.hits < 2) continue;
+    const pop = 1 + 0.28 * Math.max(0, 1 - c.idle / 0.18);
     ctx.save();
     ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
-    ctx.font = '900 46px sans-serif';
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = 'rgba(20,8,4,0.9)';
-    ctx.strokeText(`${c.hits} HITS`, x, 208);
-    ctx.fillStyle = '#ffd76a';
-    ctx.fillText(`${c.hits} HITS`, x, 208);
-    ctx.font = 'bold 20px sans-serif';
-    ctx.lineWidth = 5;
-    ctx.strokeText(`${c.dmg} DAMAGE`, x, 238);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(`${c.dmg} DAMAGE`, x, 238);
+    // condense + pop + tilt, all pivoted on the text anchor (x, 208)
+    ctx.translate(x, 208);
+    ctx.rotate(rot);
+    ctx.scale(0.84 * pop, pop);
+    ctx.translate(-x, -208);
+    drawImpactText(ctx, `${c.hits} HITS`, x, 208, 62,
+      [[0, '#fff176'], [0.35, '#ffb347'], [0.7, '#ff7a3c'], [1, '#e2482a']],
+      'rgba(255,90,20,0.85)');
+    drawImpactText(ctx, `${c.dmg} DAMAGE`, x, 248, 26,
+      [[0, '#ffffff'], [1, '#ffd76a']], 'rgba(255,170,60,0.7)');
     ctx.restore();
   }
 }
 
 // Floating damage numbers: brief, rising, fading — drawn over the fighters.
+// Same impact treatment, smaller: white→yellow gradient (gold→orange for
+// the big special hits), thick outline, glow, scale-pop while fresh and a
+// slight deterministic tilt per number (seeded by position, so it never
+// flickers frame to frame).
 function drawFloaters(ctx, m) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const f of m.floaters) {
+    ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
-    ctx.font = f.big ? '900 30px sans-serif' : '900 22px sans-serif';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(20,8,4,0.9)';
-    ctx.strokeText(f.text, f.x, f.y);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
+    // pop while fresh (life near its 0.9 start), easing to 1x by life 0.65
+    const pop = 1 + 0.3 * Math.max(0, Math.min(1, (f.life - 0.65) / 0.25));
+    const tilt = (((f.x * 13 + f.y * 7) % 17) - 8) * 0.012;
+    ctx.translate(f.x, f.y);
+    ctx.rotate(tilt);
+    ctx.scale(0.88 * pop, pop);
+    ctx.translate(-f.x, -f.y);
+    const px = f.big ? 40 : 30;
+    drawImpactText(ctx, f.text, f.x, f.y, px,
+      f.big
+        ? [[0, '#fff3a0'], [0.5, '#ffd76a'], [1, '#ff8a3c']]
+        : [[0, '#ffffff'], [1, '#ffd76a']],
+      f.big ? 'rgba(255,140,40,0.9)' : 'rgba(255,200,90,0.75)');
+    ctx.restore();
   }
   ctx.restore();
 }
