@@ -402,10 +402,14 @@ function drawFighter(ctx, f, time, fallen = false) {
   }
 }
 
-function healthBar(ctx, x, y, w, h, frac, colors, flip, time = 0, phase = 0) {
-  // Tekken-style slanted bar: a parallelogram (slant leans toward the
-  // centre) with a thin white outline and a gradient fill. Damage drains
-  // toward the centre: the left bar is anchored left, the right bar right.
+function healthBar(ctx, x, y, w, h, frac, colors, flip) {
+  // Reference style (hp-bar-ref.jpg): the fill is cut into vertical
+  // segments, and a gold lightning bolt sits in a black circle with a
+  // white ring at the bar's OUTER end (left bar: left end, right bar:
+  // right end, mirrored) — replacing the old thin zigzag bolt at the
+  // drain edge. Same slanted Tekken shape, position and size as before,
+  // so the timer, names and portraits are untouched: the circles clear
+  // the portraits by 2px on both sides and sit far from the timer.
   const s = 16; // slant offset
   const path = () => {
     ctx.beginPath();
@@ -441,54 +445,41 @@ function healthBar(ctx, x, y, w, h, frac, colors, flip, time = 0, phase = 0) {
   ctx.fillStyle = grad;
   if (flip) ctx.fillRect(x + w - fw, y - 4, fw, h + 8);
   else ctx.fillRect(x, y - 4, fw, h + 8);
+  // segments: dark vertical gaps across the filled width only, measured
+  // from the fill's anchor end so the drain edge never shows a half gap
+  const step = 18; // 15px segment + 3px gap
+  ctx.fillStyle = '#2a0d0a';
+  if (flip) {
+    for (let gx = x + w - step; gx > x + w - fw; gx -= step) ctx.fillRect(gx, y - 4, 3, h + 8);
+  } else {
+    for (let gx = x + step; gx < x + fw; gx += step) ctx.fillRect(gx, y - 4, 3, h + 8);
+  }
   ctx.restore();
   path();
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
   ctx.stroke();
-  // Electric detail at the leading edge — the tip of the bar that is
-  // shrinking as health drains: a small zigzag lightning bolt, additive
-  // glow, flickering gently with time. Code-drawn only. It sits on the bar
-  // itself (y-7..y+h+7), clear of the timer, names and portraits.
-  const edgeX = flip ? x + w - fw : x + fw;
-  drawEdgeBolt(ctx, edgeX, y, h, time, phase);
-}
-
-// A small vertical lightning bolt centred at (x, y..y+h): thin white core
-// over a wider cyan glow, additive so it sparks against the dark bar.
-// The zigzag re-rolls every ~0.11 s and the brightness breathes, so it
-// reads as live electricity, never a static scratch.
-function drawEdgeBolt(ctx, x, y, h, time, phase) {
-  const top = y - 7;
-  const bot = y + h + 7;
-  const span = bot - top;
-  const seed = Math.floor(time * 9 + phase * 13);
-  const jag = (i) => ((seed * 31 + i * 17 + 5) % 11) - 5; // -5..5, deterministic
-  const pts = [
-    [x + jag(0), top],
-    [x + jag(1), top + span * 0.3],
-    [x + jag(2), top + span * 0.55],
-    [x + jag(3), top + span * 0.8],
-    [x + jag(4), bot],
-  ];
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.7 + 0.3 * Math.sin(time * 13 + phase);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(140,220,255,0.95)';
-  ctx.shadowBlur = 9;
-  ctx.strokeStyle = '#8fd8ff';
-  ctx.lineWidth = 3.5;
+  // lightning bolt in a circle at the bar's outer end
+  const cx = flip ? x + w - 10 : x + 10;
+  const cy = y + h / 2;
+  const r = 16;
   ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2.5;
   ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  ctx.restore();
+  ctx.beginPath();
+  ctx.moveTo(cx + 3, cy - 11);
+  ctx.lineTo(cx - 6, cy + 1);
+  ctx.lineTo(cx - 1.5, cy + 1);
+  ctx.lineTo(cx - 3, cy + 11);
+  ctx.lineTo(cx + 6, cy - 2);
+  ctx.lineTo(cx + 1.5, cy - 2);
+  ctx.closePath();
+  ctx.fillStyle = '#ffd23e';
+  ctx.fill();
 }
 
 // Head crops for the HUD portraits, measured from the source pixels:
@@ -634,8 +625,8 @@ function drawHud(ctx, m, time = 0) {
   // slanted health bars flanking the timer
   const barW = 452;
   const barY = 16;
-  healthBar(ctx, 110, barY, barW, 26, m.a.health / MAX_HEALTH, ['#ffc93c', '#ff7a3c', '#e2482a'], false, time, 0);
-  healthBar(ctx, 1280 - 110 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, ['#e2482a', '#ff5f8f', '#ff9ec4'], true, time, 2.4);
+  healthBar(ctx, 110, barY, barW, 26, m.a.health / MAX_HEALTH, ['#ffc93c', '#ff7a3c', '#e2482a'], false);
+  healthBar(ctx, 1280 - 110 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, ['#e2482a', '#ff5f8f', '#ff9ec4'], true);
   // round pips flanking the timer
   drawPips(ctx, 578, 29, m.a.roundsWon, '#ffb347');
   drawPips(ctx, 676, 29, m.b.roundsWon, '#7fd4ff');
@@ -787,52 +778,21 @@ function drawSparks(ctx, m) {
     ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Staging-only skill showcase (set by shots.js, never by gameplay): a big
-  // fireball with a flame trail, so shot 2 reads as a special move at a
-  // glance instead of a small orange dot. No mechanics — pure pixels.
-  if (m.stagingFx && m.stagingFx.kind === 'fire') {
+  // Staging-only fist burst (set by shots.js, never by gameplay): a SMALL
+  // fire burst on Ember's flaming fist for shot 2 — 72px wide, no trail,
+  // never covering Frost. The big fireball lives only in live play, as
+  // Ember's special projectile (drawn above).
+  if (m.stagingFx && m.stagingFx.kind === 'fist') {
     const fx = m.stagingFx;
-    const trail = [
-      { dx: -58, dy: 10, r: 26 },
-      { dx: -96, dy: 18, r: 19 },
-      { dx: -128, dy: 26, r: 13 },
-      { dx: -152, dy: 32, r: 9 },
-    ];
-    for (const t of trail) {
-      const tg = ctx.createRadialGradient(fx.x + t.dx, fx.y + t.dy, 2, fx.x + t.dx, fx.y + t.dy, t.r);
-      tg.addColorStop(0, 'rgba(255,190,80,0.85)');
-      tg.addColorStop(0.6, 'rgba(255,110,40,0.5)');
-      tg.addColorStop(1, 'rgba(255,60,20,0)');
-      ctx.fillStyle = tg;
-      ctx.beginPath();
-      ctx.arc(fx.x + t.dx, fx.y + t.dy, t.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // the real fireball photo, large and additive — the trail above is the
-    // only code-drawn part left; fall back to the old radial core if the
-    // photo failed to load.
-    if (!drawFireball(ctx, fx.x, fx.y, 330)) {
-      const glow = ctx.createRadialGradient(fx.x, fx.y, 6, fx.x, fx.y, 105);
-      glow.addColorStop(0, 'rgba(255,240,180,0.95)');
-      glow.addColorStop(0.35, 'rgba(255,150,50,0.75)');
-      glow.addColorStop(0.7, 'rgba(255,70,20,0.35)');
-      glow.addColorStop(1, 'rgba(255,60,20,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(fx.x, fx.y, 105, 0, Math.PI * 2);
-      ctx.fill();
-      const core = ctx.createRadialGradient(fx.x - 8, fx.y - 8, 4, fx.x, fx.y, 44);
+    if (!drawFireball(ctx, fx.x, fx.y, 72, 0.95)) {
+      const core = ctx.createRadialGradient(fx.x, fx.y, 2, fx.x, fx.y, 30);
       core.addColorStop(0, '#fff7d6');
-      core.addColorStop(0.45, '#ffb347');
-      core.addColorStop(0.8, '#ff5a1f');
-      core.addColorStop(1, '#d92c05');
+      core.addColorStop(0.5, '#ffb347');
+      core.addColorStop(1, 'rgba(255,90,31,0)');
       ctx.fillStyle = core;
       ctx.beginPath();
-      ctx.arc(fx.x, fx.y, 44, 0, Math.PI * 2);
+      ctx.arc(fx.x, fx.y, 30, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,220,120,0.9)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
     }
   }
 }

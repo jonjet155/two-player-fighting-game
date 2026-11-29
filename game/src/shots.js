@@ -30,7 +30,7 @@ export function stageShot(n, m) {
     return { screen: SCREEN_TITLE };
   }
   if (n === 2) {
-    // a brawl: both walk in, trade jabs and kicks, then Ember fires his special
+    // a brawl: both walk in, trade jabs and kicks, then both lunge at once
     scripted(m, 6.5, (t) => {
       const a = idle();
       const b = idle();
@@ -41,35 +41,44 @@ export function stageShot(n, m) {
       if (t > 3.2 && t < 3.3) b.jab = true;
       if (t > 3.9 && t < 4.0) a.jab = true;
       if (t > 4.6 && t < 4.7) b.kick = true;
-      if (t > 5.6 && t < 5.7) a.special = true;
+      if (t > 5.6 && t < 5.7) { a.jab = true; b.jab = true; }
       return { a, b };
     });
     // The fighters have no body collision by design, so after the scripted
     // brawl they walk through each other and end up stacked in one doubled
     // figure. Staging only (not mechanics): pull them apart around their
-    // midpoint to a readable clash distance, Ember lunging in from the left.
+    // midpoint to a readable clash distance, both lunging in.
     const mid = (m.a.x + m.a.def.width / 2 + m.b.x + m.b.def.width / 2) / 2;
-    m.a.x = mid - 130 - m.a.def.width / 2;
-    m.b.x = mid + 130 - m.b.def.width / 2;
-    // freeze Ember's special at full extension with the fireball flying
-    if (m.a.attack === null) m.a.attack = { name: 'special', t: MOVES.special.startup + 0.05 };
+    m.a.x = mid - 155 - m.a.def.width / 2;
+    m.b.x = mid + 155 - m.b.def.width / 2;
+    // freeze BOTH mid-attack at full extension: Ember's lunging punch and
+    // Frost's lunging rapier slash (frost-attack.jpg). No special, no
+    // projectile, no giant fireball — the fireball stays a live-play
+    // projectile only (combat.js spawns it on a real special).
+    m.a.facing = 1;
+    m.b.facing = -1;
+    const ext = MOVES.jab.startup + 0.05;
+    m.a.attack = { name: 'jab', t: ext };
+    m.b.attack = { name: 'jab', t: ext };
     m.a.attackHit = true;
-    m.projectiles.push({
-      x: m.a.x + 140, y: m.a.y + 50, vx: 900, owner: m.a, life: 0.4, color: '#ff7a3c',
-    });
-    // staging-only showcase: a 3-hit combo in progress plus Ember's special
-    // as a BIG fireball with a flame trail (drawn from m.stagingFx, never
-    // from gameplay) — the skill must read as a special move, not a dot.
+    m.b.attackHit = true;
+    // staging-only showcase: a 3-hit combo in progress, damage numbers on
+    // Frost's torso (legs stay clear), and at most a SMALL fire burst on
+    // Ember's flaming fist (drawn from m.stagingFx, never from gameplay).
     // The combo counter + damage numbers are staged display state; the
     // scripted brawl above already landed real hits, this just freezes the
     // frame at its clearest moment.
     m.combo.a = { hits: 3, dmg: 34, idle: 0 };
     m.combo.b = { hits: 0, dmg: 0, idle: 0 };
+    // clear the scripted brawl's leftover sparks / damage numbers so the
+    // frozen frame shows only the two staged numbers, on Frost's torso
+    m.floaters = [];
+    m.sparks = [];
     m.floaters.push(
-      { x: m.b.x + 40, y: m.b.y + 70, text: '18', life: 0.9, color: '#ffd76a', big: true },
-      { x: m.b.x + 110, y: m.b.y + 120, text: '10', life: 0.7, color: '#fff', big: false },
+      { x: m.b.x + 10, y: m.b.y - 30, text: '18', life: 0.9, color: '#ffd76a', big: true },
+      { x: m.b.x + 80, y: m.b.y + 10, text: '10', life: 0.7, color: '#fff', big: false },
     );
-    m.stagingFx = { kind: 'fire', x: m.a.x + 140, y: m.a.y + 50 };
+    m.stagingFx = { kind: 'fist', x: m.a.x + m.a.def.width / 2 + 150, y: m.a.y + m.a.def.height - 202 };
     m.phase = PHASE_FIGHT;
     m.timer = 93;
     return { screen: SCREEN_PLAY };
