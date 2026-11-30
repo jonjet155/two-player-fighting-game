@@ -42,6 +42,10 @@ export function makeMatch() {
     hitsLanded: 0,
     moveHits: { jab: 0, kick: 0, special: 0 },
     lastHit: null, // { name, side } of the most recent landed hit
+    // display-only input history: last 8 attack keys pressed, each marked
+    // hit once its attack connects (render.js draws the strip; a whiffed
+    // press stays unmarked). Keyed F/G/H for Ember, 1/2/3 for Frost.
+    inputHistory: [], // {key, side, hit}
   };
 }
 
@@ -78,6 +82,7 @@ export function startMatch(m) {
   m.swings = 0;
   m.hitsLanded = 0;
   m.moveHits = { jab: 0, kick: 0, special: 0 };
+  m.inputHistory = [];
   resetRound(m);
 }
 
@@ -106,6 +111,14 @@ function resolveAttack(m, atk, def) {
     - (atk.def.width + def.def.width) / 2;
   if (gap > move.reach) return;
   atk.attackHit = true;
+  // display-only: mark this attack's input-history entry as connected —
+  // the latest still-unmarked press from this side (a blocked hit counts:
+  // it landed on guard and chipped).
+  const atkSide = atk === m.a ? 'a' : 'b';
+  for (let i = m.inputHistory.length - 1; i >= 0; i -= 1) {
+    const e = m.inputHistory[i];
+    if (e.side === atkSide && !e.hit) { e.hit = true; break; }
+  }
   const midX = (atk.x + atk.def.width / 2 + def.x + def.def.width / 2) / 2;
   const midY = atk.y + atk.def.height * 0.45;
   const blocked = def.blocking && def.onGround && def.facing === -atk.facing;
@@ -254,13 +267,19 @@ export function stepMatch(m, inputs, dt = STEP) {
     return;
   }
 
-  // pressed attacks (display-only: count swings for the telemetry line)
-  if (inputs.a.jab) { startAttack(m.a, 'jab', MOVES); m.swings += 1; }
-  if (inputs.a.kick) { startAttack(m.a, 'kick', MOVES); m.swings += 1; }
-  if (inputs.a.special) { startAttack(m.a, 'special', MOVES); m.swings += 1; }
-  if (inputs.b.jab) { startAttack(m.b, 'jab', MOVES); m.swings += 1; }
-  if (inputs.b.kick) { startAttack(m.b, 'kick', MOVES); m.swings += 1; }
-  if (inputs.b.special) { startAttack(m.b, 'special', MOVES); m.swings += 1; }
+  // pressed attacks (display-only: count swings for the telemetry line
+  // and log the key into the input history)
+  const logInput = (side, name) => {
+    const keys = { a: { jab: 'F', kick: 'G', special: 'H' }, b: { jab: '1', kick: '2', special: '3' } };
+    m.inputHistory.push({ key: keys[side][name], side, hit: false });
+    if (m.inputHistory.length > 8) m.inputHistory.shift();
+  };
+  if (inputs.a.jab) { startAttack(m.a, 'jab', MOVES); m.swings += 1; logInput('a', 'jab'); }
+  if (inputs.a.kick) { startAttack(m.a, 'kick', MOVES); m.swings += 1; logInput('a', 'kick'); }
+  if (inputs.a.special) { startAttack(m.a, 'special', MOVES); m.swings += 1; logInput('a', 'special'); }
+  if (inputs.b.jab) { startAttack(m.b, 'jab', MOVES); m.swings += 1; logInput('b', 'jab'); }
+  if (inputs.b.kick) { startAttack(m.b, 'kick', MOVES); m.swings += 1; logInput('b', 'kick'); }
+  if (inputs.b.special) { startAttack(m.b, 'special', MOVES); m.swings += 1; logInput('b', 'special'); }
 
   moveFighter(m.a, m.b, inputs.a, dt);
   moveFighter(m.b, m.a, inputs.b, dt);

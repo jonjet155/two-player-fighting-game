@@ -90,6 +90,19 @@ export function stageShot(n, m) {
     // impact point: midway between Ember's extended fist and Frost's
     // rapier tip, at fist height — the clash burst lands exactly there
     m.stagingFx = { kind: 'clash', x: mid, y: 432 };
+    // staged input history: the scripted brawl's 8 attack presses in
+    // order — F jab, 2 kick, G kick, 1 jab, F jab, 2 kick (the one whiff
+    // behind the 83% accuracy), then the F+1 double-jab clash
+    m.inputHistory = [
+      { key: 'F', side: 'a', hit: true },
+      { key: '2', side: 'b', hit: true },
+      { key: 'G', side: 'a', hit: true },
+      { key: '1', side: 'b', hit: true },
+      { key: 'F', side: 'a', hit: true },
+      { key: '2', side: 'b', hit: false },
+      { key: 'F', side: 'a', hit: true },
+      { key: '1', side: 'b', hit: true },
+    ];
     m.phase = PHASE_FIGHT;
     m.timer = 93;
     return { screen: SCREEN_PLAY };
@@ -142,6 +155,13 @@ export function stageShot(n, m) {
   m.moveHits = { jab: 4, kick: 3, special: 2 };
   // staged KO replay inset: the match-ending special
   m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190 };
+  // staged try history: the loop that produced this win — two losses
+  // learning the matchup, then the clean 2–0
+  m.tryHistory = [
+    { n: 1, result: 'LOST', score: '0–2', note: 'outplayed' },
+    { n: 2, result: 'LOST', score: '1–2', note: 'one round' },
+    { n: 3, result: 'WON', score: '2–0', note: 'clean sweep' },
+  ];
   // defeated Frost lies on the floor, right side — pulled left from his
   // default x so the fallen sprite is not clipped by the frame edge
   m.b.x = 850;

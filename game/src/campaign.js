@@ -16,7 +16,7 @@ export const LADDER = [
   { n: 1, name: 'CINDER ROOKIE', foe: 'EMBER' },
   { n: 2, name: 'FROST APPRENTICE', foe: 'FROST' },
   { n: 3, name: 'RIME WARDEN', foe: 'FROST' },
-  { n: 4, name: 'ASH STALKER', foe: 'EMBER' },
+  { n: 4, name: 'ASH STALKER', foe: 'EMBER', portrait: 'ash' },
   { n: 5, name: 'GLACIAL TWIN', foe: 'FROST' },
   { n: 6, name: 'EMBER ACOLYTE', foe: 'EMBER' },
   { n: 7, name: 'FROST REVENANT', foe: 'FROST' },

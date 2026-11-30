@@ -687,6 +687,85 @@ const PORTRAIT_CROPS = {
   frost: { x: 670, y: 80, w: 340, h: 260 },
 };
 
+/**
+ * ASH STALKER — code-drawn hooded portrait (fight 4's foe). Ember's own
+ * photo portrait must NOT stand in for a different rival: this one is a
+ * dark ash-grey hood in shadow with two glowing amber eyes and a cinder
+ * rim-light, same plate size as the other portraits. Drawn inside the
+ * caller's clip, so it never spills past the plate.
+ */
+function drawAshPortrait(ctx, x, y, w, h) {
+  // murky ash backdrop: near-black violet with faint drifting embers
+  const bg = ctx.createLinearGradient(0, y, 0, y + h);
+  bg.addColorStop(0, '#2b2338');
+  bg.addColorStop(1, '#0e0a16');
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(255,180,80,0.75)';
+  const embers = [[14, 18, 1.6], [78, 12, 1.2], [88, 40, 1.8], [8, 52, 1.2], [66, 66, 1.4]];
+  for (const [ex, ey, er] of embers) {
+    ctx.beginPath();
+    ctx.arc(x + ex, y + ey, er, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const cx = x + w / 2;
+  // cloak shoulders, bottom of the plate — a touch lighter than the
+  // backdrop so the silhouette reads
+  ctx.fillStyle = '#241d33';
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + h);
+  ctx.quadraticCurveTo(cx - 34, y + h - 30, cx - 26, y + 52);
+  ctx.lineTo(cx + 26, y + 52);
+  ctx.quadraticCurveTo(cx + 34, y + h - 30, x + w - 6, y + h);
+  ctx.closePath();
+  ctx.fill();
+  // hood: a tall pointed cowl — straight edges to a sharp apex, so the
+  // silhouette reads as a hood, not a blob
+  ctx.fillStyle = '#4a4260';
+  ctx.beginPath();
+  ctx.moveTo(cx, y + 2);
+  ctx.lineTo(cx + 24, y + 26);
+  ctx.lineTo(cx + 30, y + 44);
+  ctx.quadraticCurveTo(cx + 28, y + 58, cx + 20, y + 58);
+  ctx.lineTo(cx - 20, y + 58);
+  ctx.quadraticCurveTo(cx - 28, y + 58, cx - 30, y + 44);
+  ctx.lineTo(cx - 24, y + 26);
+  ctx.closePath();
+  ctx.fill();
+  // hood inner shadow along the left edge, so the cowl has depth
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 22, y + 26);
+  ctx.lineTo(cx - 27, y + 46);
+  ctx.stroke();
+  // face void: near-black oval inside the hood opening
+  ctx.fillStyle = '#07050c';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 40, 18, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // glowing amber eyes — the only bright thing in the dark
+  ctx.save();
+  ctx.shadowColor = '#ffb347';
+  ctx.shadowBlur = 7;
+  ctx.fillStyle = '#ffc95e';
+  ctx.beginPath();
+  ctx.ellipse(cx - 7.5, y + 38, 3.8, 2.4, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx + 7.5, y + 38, 3.8, 2.4, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // cinder rim-light down the hood's right edge
+  ctx.strokeStyle = 'rgba(255,140,50,0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx + 24, y + 12);
+  ctx.lineTo(cx + 29, y + 34);
+  ctx.quadraticCurveTo(cx + 28, y + 48, cx + 22, y + 56);
+  ctx.stroke();
+}
+
 function drawPortrait(ctx, id, x, y, w, h, flip) {
   // dark plate + white outline, slanted like the bars
   const s = 8;
@@ -707,6 +786,15 @@ function drawPortrait(ctx, id, x, y, w, h, flip) {
   ctx.fill();
   ctx.save();
   ctx.clip();
+  if (id === 'ash') {
+    // code-drawn rival portrait — no photo sprite behind it
+    drawAshPortrait(ctx, x, y, w, h);
+    ctx.restore();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    return;
+  }
   const spr = id === 'frost' ? ATTACK_SPRITES.frost : SPRITES[id];
   if (spr) {
     // cover-fit the head crop into the plate (centre-cropped, no squash)
@@ -1078,6 +1166,56 @@ function drawTelemetry(ctx, m, y) {
 }
 
 /**
+ * Input-history strip: the last 8 attack keys as glyph chips (F/G/H Ember
+ * orange, 1/2/3 Frost blue), each marked ✓ green when the swing connected
+ * or ✗ red when it whiffed — fighting-game authentic, and it proves real
+ * inputs happened. Same row + height as the frame-data strip, right side
+ * (x1000..1264), over empty stage — never over a fighter, the HUD or the
+ * move list. Drawn only when the log has entries.
+ */
+function drawInputHistory(ctx, m) {
+  const log = (m.inputHistory || []).slice(-8);
+  if (log.length === 0) return;
+  const x = 1000;
+  const y = 176;
+  const w = 264;
+  const h = 30;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('INPUT', x + 10, y + h / 2 + 1);
+  const chipW = 22;
+  const gap = 3;
+  let cx = x + 58;
+  for (const e of log) {
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    roundRect(ctx, cx, y + 5, chipW, 20, 4);
+    ctx.fill();
+    ctx.strokeStyle = e.side === 'a' ? 'rgba(255,122,60,0.8)' : 'rgba(127,212,255,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = e.side === 'a' ? '#ff9a5c' : '#7fd4ff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(e.key, cx + chipW / 2 - 2, y + h / 2 + 1);
+    // hit/miss mark: tiny ✓ / ✗ tucked into the chip's bottom-right corner
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillStyle = e.hit ? '#7ddb7d' : '#ff5f5f';
+    ctx.fillText(e.hit ? '✓' : '✗', cx + chipW - 5, y + h - 4);
+    cx += chipW + gap;
+  }
+  ctx.restore();
+}
+
+/**
  * KO replay inset: a framed frozen moment of the final blow — the impact
  * burst (real fireball art + white-hot core + damage number) with a header
  * and a caption naming the move. `ko` = { key, label, dmg, reach, tip }.
@@ -1175,6 +1313,42 @@ function drawCampaignBar(ctx, x, y, w) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText(`NEXT: FIGHT ${CAMPAIGN.current} — ${next.name}`, x + w / 2, y + 62);
+  ctx.restore();
+}
+
+/**
+ * Try history: the improve-the-build loop on the winner screen — each
+ * attempt at this match with its result, the last one the win. Panel sits
+ * between the campaign bar and the footer (y594..672), centre column only,
+ * clear of both fighters.
+ */
+function drawTryHistory(ctx, m) {
+  const tries = m.tryHistory || [];
+  if (tries.length === 0) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  roundRect(ctx, 400, 594, 480, 78, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 611);
+  ctx.font = 'bold 15px sans-serif';
+  tries.forEach((t, i) => {
+    const y = 631 + i * 17;
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText(`TRY ${t.n}`, 500, y);
+    ctx.fillStyle = t.result === 'WON' ? '#7ddb7d' : '#ff8a7a';
+    ctx.fillText(`${t.result} ${t.score}`, 640, y);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.font = '13px sans-serif';
+    ctx.fillText(t.note, 780, y);
+    ctx.font = 'bold 15px sans-serif';
+  });
   ctx.restore();
 }
 
@@ -1531,7 +1705,9 @@ function drawTitle(ctx, time) {
   // fight's foe — portrait, style, stat bars, signature move + range,
   // one-line scouting tip. Panels above end at y488, so y500..640 is free.
   const next = LADDER[CAMPAIGN.current - 1];
-  const foeId = next.foe.toLowerCase();
+  // a rival with its own portrait id (e.g. ASH STALKER's hooded 'ash')
+  // never reuses another fighter's photo
+  const foeId = next.portrait || next.foe.toLowerCase();
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   roundRect(ctx, 36, 500, 1208, 140, 10);
   ctx.fill();
@@ -1674,8 +1850,11 @@ function drawWinner(ctx, m, time) {
   ctx.fillText(`LADDER — ${ladder}`, 640, 456);
   ctx.font = '17px sans-serif';
   ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 488);
-  // campaign progress: 3/14 cleared, next opponent
-  drawCampaignBar(ctx, 360, 528, 560);
+  // campaign progress: 3/14 cleared, next opponent (lifted 6px so the
+  // try-history panel below clears both it and the footer)
+  drawCampaignBar(ctx, 360, 522, 560);
+  // try history: the loop that produced this win
+  if (m.tryHistory) drawTryHistory(ctx, m);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = 'bold 16px sans-serif';
   ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 688);
@@ -1720,6 +1899,8 @@ export function draw(ctx, screen, m, time) {
   // engineering layer on every fight screen: frame data + telemetry
   drawFrameData(ctx, 176);
   drawTelemetry(ctx, m, 224);
+  // input history on live fight frames (not the KO freeze)
+  if (m.phase === PHASE_FIGHT || m.phase === PHASE_INTRO) drawInputHistory(ctx, m);
   // KO replay inset + fix tip (staged by shots.js; live play sets koReplay
   // from the round-ending hit — see combat.js endRound)
   if (m.phase === PHASE_KO && m.koReplay) {
