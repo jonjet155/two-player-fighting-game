@@ -1425,8 +1425,10 @@ function drawTitle(ctx, time) {
   ctx.font = 'bold 20px sans-serif';
   ctx.fillText('★ ROAD TO THE FORGE — ARCADE CAMPAIGN ★', 640, 112);
   // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
+  // Rows tightened to 42px (was 50) so the opponent-preview card fits
+  // below without covering anything.
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  roundRect(ctx, 36, 136, 624, 420, 10);
+  roundRect(ctx, 36, 136, 624, 330, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.6)';
   ctx.lineWidth = 1.5;
@@ -1441,7 +1443,7 @@ function drawTitle(ctx, time) {
     const col = i < 7 ? 0 : 1;
     const row = i % 7;
     const rx = 56 + col * 304;
-    const ry = 192 + row * 50;
+    const ry = 192 + row * 42;
     if (f.n === CAMPAIGN.current) {
       ctx.fillStyle = 'rgba(255,180,60,0.18)';
       roundRect(ctx, rx - 10, ry - 20, 292, 34, 6);
@@ -1471,7 +1473,7 @@ function drawTitle(ctx, time) {
   }
   // --- upgrades panel (right, top): pick 3, ember costs ---
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  roundRect(ctx, 688, 136, 556, 194, 10);
+  roundRect(ctx, 688, 136, 556, 168, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.6)';
   ctx.lineWidth = 1.5;
@@ -1480,7 +1482,7 @@ function drawTitle(ctx, time) {
   ctx.font = 'bold 16px sans-serif';
   ctx.fillText(`UPGRADES — PICK 3 · EMBERS ${CAMPAIGN.embers.toLocaleString('en-US')}`, 708, 164);
   UPGRADES.forEach((u, i) => {
-    const uy = 196 + i * 46;
+    const uy = 196 + i * 40;
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 16px sans-serif';
     ctx.fillText(u.name, 708, uy);
@@ -1495,16 +1497,16 @@ function drawTitle(ctx, time) {
   });
   // --- saved builds panel (right, bottom): 3 loadout slots ---
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  roundRect(ctx, 688, 350, 556, 206, 10);
+  roundRect(ctx, 688, 318, 556, 170, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.6)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('SAVED BUILDS — 3 SLOTS', 708, 378);
+  ctx.fillText('SAVED BUILDS — 3 SLOTS', 708, 346);
   BUILDS.forEach((b, i) => {
-    const by = 410 + i * 46;
+    const by = 378 + i * 40;
     const selected = b.name === CAMPAIGN.selectedBuild;
     if (selected) {
       ctx.fillStyle = 'rgba(255,180,60,0.18)';
@@ -1525,17 +1527,71 @@ function drawTitle(ctx, time) {
       ctx.textAlign = 'left';
     }
   });
-  // --- bottom bar: portraits flanking the next-fight call ---
-  drawPortrait(ctx, 'ember', 36, 584, 88, 64, false);
-  drawPortrait(ctx, 'frost', 1156, 584, 88, 64, true);
+  // --- opponent-preview card (full width, below the panels): the NEXT
+  // fight's foe — portrait, style, stat bars, signature move + range,
+  // one-line scouting tip. Panels above end at y488, so y500..640 is free.
+  const next = LADDER[CAMPAIGN.current - 1];
+  const foeId = next.foe.toLowerCase();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, 36, 500, 1208, 140, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`NEXT OPPONENT — FIGHT ${CAMPAIGN.current} · ${next.name}`, 56, 528);
+  // foe portrait (same plate as the HUD portraits)
+  drawPortrait(ctx, foeId, 56, 540, 96, 84, false);
+  // name + fighting style
+  ctx.fillStyle = '#fff';
+  ctx.font = '900 22px sans-serif';
+  ctx.fillText(next.name, 172, 556);
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('EMBER BRAWLER · AGGRESSIVE RUSH-DOWN', 172, 578);
+  // stat bars, 2×2: POW / SPD / DEF / RNG (ember brawler: heavy hits,
+  // long-range special, middling speed and defence)
+  const statBar = (lx, ly, label, val, color) => {
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(label, lx, ly);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(lx + 48, ly - 11, 130, 12);
+    ctx.fillStyle = color;
+    ctx.fillRect(lx + 48, ly - 11, Math.round(130 * val / 100), 12);
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText(String(val), lx + 184, ly);
+  };
+  statBar(172, 600, 'POW', 88, '#ff7a3c');
+  statBar(400, 600, 'SPD', 72, '#7fd4ff');
+  statBar(172, 626, 'DEF', 64, '#7ddb7d');
+  statBar(400, 626, 'RNG', 90, '#ffd76a');
+  // divider + signature move and scouting tip (right block)
+  ctx.strokeStyle = 'rgba(255,214,106,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(624, 540);
+  ctx.lineTo(624, 624);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('SIGNATURE — H SPECIAL · EMBER BURST · 18 DMG · 190 RNG', 648, 556);
+  ctx.fillStyle = '#7fd4ff';
+  ctx.font = '14px sans-serif';
+  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with 1 JAB 6·78.', 648, 590);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillText('WEAKNESS — slow recovery after a whiffed special · punish window open.', 648, 616);
+  // --- bottom bar: the fight call + controls (portraits now live on the card) ---
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.floor(time * 2) % 2 === 0 ? '#fff' : '#ffd76a';
   ctx.font = 'bold 22px sans-serif';
-  const next = LADDER[CAMPAIGN.current - 1];
-  ctx.fillText(`▶ FIGHT ${CAMPAIGN.current} — ${next.name} · PRESS ENTER TO FIGHT`, 640, 616);
+  ctx.fillText(`▶ FIGHT ${CAMPAIGN.current} — ${next.name} · PRESS ENTER TO FIGHT`, 640, 668);
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.font = '15px sans-serif';
-  ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · Best of 3 · 99s · M mute', 640, 646);
+  ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · Best of 3 · 99s · M mute', 640, 696);
   ctx.restore();
 }
 

@@ -95,7 +95,8 @@ export function stageShot(n, m) {
     return { screen: SCREEN_PLAY };
   }
   if (n === 3) {
-    // Frost is beaten down to a KO: Ember lands kick after kick
+    // Frost is beaten down to a KO: Ember lands kick after kick, then
+    // finishes with the special at 7.5s — the staged final blow
     scripted(m, 9, (t) => {
       const a = idle();
       const b = idle();
@@ -117,9 +118,12 @@ export function stageShot(n, m) {
       m.bannerT = 2.0;
       m.shake = 6;
     }
-    // staged KO replay: the final blow was Ember's kick; telemetry 9/12 → 75%
+    // staged KO replay: the final blow was Ember's SPECIAL — the same
+    // blow as the winner screen's replay inset (shot 4), so both agree:
+    // H SPECIAL · 18 DMG · 190 RNG, the damage ladder's top line.
+    // (Live play fills koReplay from the real round-ending blow — combat.js.)
     m.koReplay = {
-      key: 'G', label: 'KICK', dmg: 10, reach: 108,
+      key: 'H', label: 'SPECIAL', dmg: 18, reach: 190,
       tip: 'FROST TIP: block 18·190 — punish with 1 JAB 6·78',
     };
     m.swings = 12;
