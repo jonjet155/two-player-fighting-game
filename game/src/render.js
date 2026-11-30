@@ -2046,11 +2046,15 @@ function drawTitle(ctx, time) {
   // head-to-head strip: the rivalry record + current win streak, 13px,
   // between the subtitle (y112) and the panels (y136). R18: ONE unit,
   // labeled — ROUNDS across the 3 tries on shot 4 (TRY 1 0–2, TRY 2 1–2,
-  // TRY 3 2–0): Ember 0+1+2 = 3, Frost 2+2+0 = 4. Streak = last 3 rounds won
-  // (try 2 final round + try 3's two rounds). R19: streak scoped to ROUNDS too.
+  // TRY 3 2–0): Ember 0+1+2 = 3, Frost 2+2+0 = 4. R19: streak scoped to
+  // ROUNDS too. R21: streak is 2, NOT 3 — first to 2 ends the match the
+  // moment Frost takes his 2nd round, so TRY 2's final round was Frost's
+  // (Ember's lone TRY 2 win was followed by a Frost win, breaking the
+  // streak); TRY 3's 2–0 is the whole current streak. R19's "try 2 final
+  // round" premise was wrong — do not revert to 3.
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = 'bold 13px sans-serif';
-  ctx.fillText('HEAD TO HEAD (ROUNDS) — EMBER 3 · FROST 4 · WIN STREAK ★★★ 3 ROUNDS IN A ROW', 640, 130);
+  ctx.fillText('HEAD TO HEAD (ROUNDS) — EMBER 3 · FROST 4 · WIN STREAK ★★ 2 ROUNDS IN A ROW', 640, 130);
   // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
   // Rows tightened to 38px (was 42) so the node-path strip fits at the
   // panel's foot without covering anything.
