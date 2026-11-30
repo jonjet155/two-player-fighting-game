@@ -169,6 +169,12 @@ export function stageShot(n, m) {
   m.moveHits = { jab: 4, kick: 3, special: 2 };
   // staged damage per round: R1 48 + R2 42 = 90, the ladder total above
   m.roundDmg = [48, 42];
+  // staged hit-by-hit sparkline: the match's 9 hits in order — R1 48 =
+  // 3 kicks + the round-ending special, R2 42 = 4 jabs + the match-ending
+  // special. Both rounds ended on the special, so this agrees with the
+  // round-1 KO replay (shot 3, H SPECIAL) and the match-ending replay
+  // above; the counts (2×18, 3×10, 4×6) agree with the ladder total 90.
+  m.hitSequence = [10, 10, 10, 18, 6, 6, 6, 6, 18];
   // staged REMATCH comparison: Ember dealt 90 DMG / 9 hits (agrees with
   // the round total and the ladder's 4+3+2 hits); Frost dealt 34 / 5
   m.rematch = { a: { dmg: 90, hits: 9 }, b: { dmg: 34, hits: 5 } };

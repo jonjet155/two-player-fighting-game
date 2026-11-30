@@ -1170,6 +1170,37 @@ function drawCombo(ctx, m) {
   }
 }
 
+// Mid-fight taunt: the CURRENT attacker's voice, one small italic line
+// directly under their live combo counter (2+ hits) — character voice in
+// the action, on the attacker's side only. Fight frames only; the combo
+// clears on a KO, so it never lingers on the KO frame. Kept clear of the
+// input-history strip (right, y176-206), the frame-data strip (y176-206)
+// and the guard meter (right, y52-80): y282 sits above the fighters'
+// heads (~320) and the crowd band starts further right (x380+).
+const TAUNTS = {
+  ember: '“Feel the forge!”',
+  frost: '“Kneel to the frost.”',
+};
+
+function drawTaunt(ctx, m) {
+  for (const [side, x, align] of [['a', 36, 'left'], ['b', 1244, 'right']]) {
+    const c = m.combo[side];
+    if (!c || c.hits < 2) continue;
+    const f = side === 'a' ? m.a : m.b;
+    ctx.save();
+    ctx.textAlign = align;
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = 'italic bold 17px sans-serif';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(10,4,4,0.85)';
+    const line = `${TAUNTS[f.def.id]} — ${f.def.name}`;
+    ctx.strokeText(line, x, 282);
+    ctx.fillStyle = '#ffb347';
+    ctx.fillText(line, x, 282);
+    ctx.restore();
+  }
+}
+
 // Floating damage numbers: brief, rising, fading — drawn over the fighters.
 // Same impact treatment, smaller: white→yellow gradient (gold→orange for
 // the big special hits), thick outline, glow, scale-pop while fresh and a
@@ -1640,6 +1671,110 @@ function drawRoundDmg(ctx, m) {
   ctx.fillStyle = '#fff';
   ctx.font = '13px sans-serif';
   ctx.fillText(`TOTAL ${total} DMG · ${rounds.length} ROUNDS`, x + w / 2, y + h - 16);
+  ctx.restore();
+}
+
+/**
+ * Damage sparkline (winner screen, top centre): the match hit by hit —
+ * one tiny bar per landed hit, value under each bar, colour by move
+ * (jab gold 6 · kick orange 10 · special red 18), a divider between the
+ * rounds. Panel x400..880, y116..182 — between the frame-data strip
+ * (ends y114) and the WINS! text (caps start ~y200), clear of the
+ * damage/round panel (left) and the KO replay inset (right). The sequence
+ * is staged state (m.hitSequence, shots.js); the title's R1/R2 split
+ * comes from m.roundDmg, so sparkline, round bars, ladder and REMATCH
+ * all read from the same numbers and cannot disagree.
+ */
+function drawDamageSparkline(ctx, m) {
+  const seq = m.hitSequence || [];
+  if (seq.length === 0) return;
+  const x = 400;
+  const y = 116;
+  const w = 480;
+  const h = 66;
+  const total = seq.reduce((a, b) => a + b, 0);
+  const rounds = m.roundDmg || [];
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 13px sans-serif';
+  const title = rounds.length >= 2
+    ? `HIT BY HIT — R1 ${rounds[0]} · R2 ${rounds[1]} · TOTAL ${total} DMG`
+    : `HIT BY HIT — ${seq.length} HITS · TOTAL ${total} DMG`;
+  ctx.fillText(title, x + w / 2, y + 21);
+  // bars: 9 slots across the panel, baseline y168, 1.33px per damage
+  // (18 → 24px, 10 → 13px, 6 → 8px), value labels underneath
+  const innerX = x + 20;
+  const innerW = w - 40;
+  const slot = innerW / seq.length;
+  const barW = 30;
+  const baseY = y + 52;
+  const scale = 24 / 18;
+  const colorFor = (dmg) => (dmg >= 18 ? '#e2482a' : dmg >= 10 ? '#ff7a3c' : '#ffd76a');
+  // round divider: the first round's hits end where the round damage
+  // split falls — count hits from the left until R1's total is reached
+  let r1Hits = 0;
+  if (rounds.length >= 2) {
+    let acc = 0;
+    for (const dmg of seq) {
+      acc += dmg;
+      r1Hits += 1;
+      if (acc >= rounds[0]) break;
+    }
+  }
+  seq.forEach((dmg, i) => {
+    const cx = innerX + slot * (i + 0.5);
+    const bh = Math.max(4, Math.round(dmg * scale));
+    ctx.fillStyle = colorFor(dmg);
+    ctx.fillRect(cx - barW / 2, baseY - bh, barW, bh);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - barW / 2, baseY - bh, barW, bh);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(String(dmg), cx, baseY + 11);
+  });
+  if (r1Hits > 0 && r1Hits < seq.length) {
+    const dx = innerX + slot * r1Hits;
+    ctx.strokeStyle = 'rgba(255,214,106,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(dx, y + 26);
+    ctx.lineTo(dx, baseY);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * KO match-standing line (shot 3): which round this KO ended and where the
+ * match stands — right-aligned at the top, mirroring the "EMBER takes the
+ * round" sub-line on the left, same y150. Built from live match state
+ * (m.round, roundsWon), never hardcoded, so it can never disagree with
+ * the HUD's ROUND line or the "EMBER n — n FROST · FIRST TO 2" score.
+ * Round 1 here: "ROUND 1 — EMBER LEADS 1–0" (the match is NOT taken yet —
+ * first to 2; the winner screen is where the match ends).
+ */
+function drawKoContext(ctx, m) {
+  const w = m.winner;
+  if (!w) return;
+  const line = `ROUND ${m.round} — ${w.def.name} LEADS ${m.a.roundsWon}–${m.b.roundsWon}`;
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(10,4,4,0.85)';
+  ctx.strokeText(line, 1264, 150);
+  ctx.fillStyle = '#ffd76a';
+  ctx.fillText(line, 1264, 150);
   ctx.restore();
 }
 
@@ -2237,6 +2372,8 @@ function drawWinner(ctx, m, time) {
   ctx.textAlign = 'center';
   // frame-data strip, top centre (result screen, same data as the fight)
   drawFrameData(ctx, 84);
+  // damage sparkline, top centre under the frame-data strip
+  drawDamageSparkline(ctx, m);
   // damage-per-round bars, top-left (staged by shots.js)
   drawRoundDmg(ctx, m);
   ctx.fillStyle = w ? w.def.glow : '#fff';
@@ -2352,6 +2489,7 @@ export function draw(ctx, screen, m, time) {
   drawHud(ctx, m, time);
   drawFloaters(ctx, m);
   drawCombo(ctx, m);
+  drawTaunt(ctx, m);
   // engineering layer on every fight screen: frame data + telemetry
   drawFrameData(ctx, 176);
   drawTelemetry(ctx, m, 224);
@@ -2370,6 +2508,8 @@ export function draw(ctx, screen, m, time) {
   } else if (m.phase === PHASE_KO) {
     // sub line top-left, clear of Ember's head (was centred at 372, on it)
     drawBanner(ctx, m.banner, m.winner ? `${m.winner.def.name} takes the round` : null, true, { x: 90, y: 150, align: 'left' });
+    // match-standing line top-right, mirroring the sub-line on the left
+    drawKoContext(ctx, m);
   }
   if (m.phase === PHASE_FIGHT || m.phase === PHASE_INTRO) {
     drawMoveList(ctx);
