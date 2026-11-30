@@ -823,37 +823,138 @@ function drawSparks(ctx, m) {
   // Math.random), so the frozen frame is identical every shoot.
   if (m.stagingFx && m.stagingFx.kind === 'clash') {
     const fx = m.stagingFx;
-    // outer glow
-    const glow = ctx.createRadialGradient(fx.x, fx.y, 10, fx.x, fx.y, 150);
-    glow.addColorStop(0, 'rgba(255,220,120,0.75)');
-    glow.addColorStop(0.45, 'rgba(255,140,50,0.45)');
-    glow.addColorStop(1, 'rgba(255,90,31,0)');
-    ctx.fillStyle = glow;
+    // deterministic pseudo-random in [0,1) from an index + salt, so the
+    // frozen frame is identical every shoot (no Math.random here)
+    const rnd = (i, s) => {
+      const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    // soft layered glow around the core: wide amber wash + tighter hot halo
+    const wash = ctx.createRadialGradient(fx.x, fx.y, 10, fx.x, fx.y, 210);
+    wash.addColorStop(0, 'rgba(255,214,110,0.55)');
+    wash.addColorStop(0.5, 'rgba(255,140,50,0.28)');
+    wash.addColorStop(1, 'rgba(255,90,31,0)');
+    ctx.fillStyle = wash;
     ctx.beginPath();
-    ctx.arc(fx.x, fx.y, 150, 0, Math.PI * 2);
+    ctx.arc(fx.x, fx.y, 210, 0, Math.PI * 2);
     ctx.fill();
-    // radiating spark streaks: fire gold + ice blue, deterministic
-    const rays = 14;
-    for (let i = 0; i < rays; i += 1) {
-      const ang = (i / rays) * Math.PI * 2 + 0.22;
-      const len = 95 + ((i * 53) % 70);
-      const x1 = fx.x + Math.cos(ang) * 42;
-      const y1 = fx.y + Math.sin(ang) * 42;
-      const x2 = fx.x + Math.cos(ang) * (42 + len);
-      const y2 = fx.y + Math.sin(ang) * (42 + len);
-      ctx.strokeStyle = i % 3 === 2 ? 'rgba(127,212,255,0.95)'
-        : i % 3 === 1 ? 'rgba(255,179,71,0.95)' : 'rgba(255,247,214,0.95)';
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
+    const halo = ctx.createRadialGradient(fx.x, fx.y, 6, fx.x, fx.y, 110);
+    halo.addColorStop(0, 'rgba(255,236,170,0.8)');
+    halo.addColorStop(0.55, 'rgba(255,170,70,0.35)');
+    halo.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, 110, 0, Math.PI * 2);
+    ctx.fill();
+    // sweeping spark streaks: curved, tapering, fire gold + ice blue +
+    // white-hot, drawn additively so they glow instead of diagramming.
+    // Each streak is a quadratic arc (the control point bends sideways,
+    // so it sweeps rather than running straight out) sampled in segments
+    // with shrinking width — a wide soft trail under a bright tapering core.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    const streaks = 10;
+    for (let i = 0; i < streaks; i += 1) {
+      // uneven spacing breaks the regular fan; the bend is now a large
+      // fraction of the length, so each streak visibly arcs as it flies out
+      const ang = (i / streaks) * Math.PI * 2 + 0.22 + (rnd(i, 1) - 0.5) * 0.8;
+      const len = 70 + rnd(i, 2) * 50;
+      // strong bend, never near zero (a near-zero bend reads as a needle)
+      let bend = (rnd(i, 3) - 0.5) * len * 1.15;
+      if (Math.abs(bend) < len * 0.35) bend = (bend < 0 ? -1 : 1) * len * 0.35;
+      const nx = -Math.sin(ang);
+      const ny = Math.cos(ang);
+      // staggered start radii: not every streak leaves from the same ring
+      const r0 = 40;
+      const x0 = fx.x + Math.cos(ang) * r0;
+      const y0 = fx.y + Math.sin(ang) * r0;
+      const cx = fx.x + Math.cos(ang) * (r0 + len * 0.55) + nx * bend;
+      const cy = fx.y + Math.sin(ang) * (r0 + len * 0.55) + ny * bend;
+      const x1 = fx.x + Math.cos(ang) * (r0 + len) + nx * bend * 1.6;
+      const y1 = fx.y + Math.sin(ang) * (r0 + len) + ny * bend * 1.6;
+      const col = i % 3 === 2 ? '127,212,255' : i % 3 === 1 ? '255,179,71' : '255,247,214';
+      const steps = 9;
+      for (const [w0, a0, fade] of [[12, 0.22, 0.7], [5, 0.95, 1]]) {
+        let px = x0;
+        let py = y0;
+        for (let sIdx = 1; sIdx <= steps; sIdx += 1) {
+          const t = sIdx / steps;
+          const mt = 1 - t;
+          const qx = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+          const qy = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+          // the bright core dies out before the tip, so no needle point
+          ctx.strokeStyle = `rgba(${col},${Math.max(0, a0 * (1 - t * fade)).toFixed(3)})`;
+          ctx.lineWidth = w0 * (1 - t) + (w0 > 5 ? 1.5 : 0.4);
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(qx, qy);
+          ctx.stroke();
+          px = qx;
+          py = qy;
+        }
+      }
+    }
+    // crescent swooshes: short arcs sweeping around the core, the motion
+    // cue a straight ray can never give — each drawn as one smooth path
+    // (a wide faint pass under a thin bright one), never segmented
+    for (let i = 0; i < 3; i += 1) {
+      const r = 96 + i * 18 + rnd(i, 12) * 10;
+      const a0 = rnd(i, 13) * Math.PI * 2;
+      const sweep = (0.9 + rnd(i, 14) * 0.7) * (i % 2 ? -1 : 1);
+      const col = i % 2 ? '150,220,255' : '255,190,90';
+      const mid = a0 + sweep / 2;
+      const cx = fx.x + Math.cos(mid) * r * 1.06;
+      const cy = fx.y + Math.sin(mid) * r * 1.06;
+      const x1 = fx.x + Math.cos(a0 + sweep) * r;
+      const y1 = fx.y + Math.sin(a0 + sweep) * r;
+      for (const [w, a] of [[7, 0.16], [3, 0.55]]) {
+        ctx.strokeStyle = `rgba(${col},${a})`;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(fx.x + Math.cos(a0) * r, fx.y + Math.sin(a0) * r);
+        ctx.quadraticCurveTo(cx, cy, x1, y1);
+        ctx.stroke();
+      }
+    }
+    // spray of ember / ice particles: varied sizes, every fourth one
+    // soft-blurred, flung outward along the sweep so the burst feels in motion
+    for (let i = 0; i < 42; i += 1) {
+      const ang = rnd(i, 4) * Math.PI * 2;
+      const dist = 46 + rnd(i, 5) * 165;
+      const px = fx.x + Math.cos(ang) * dist;
+      const py = fx.y + Math.sin(ang) * dist;
+      const r = 1.2 + rnd(i, 6) * 4.2;
+      const pick = rnd(i, 7);
+      const col = pick < 0.45 ? '255,170,60' : pick < 0.7 ? '255,220,130' : pick < 0.88 ? '150,220,255' : '255,255,255';
+      ctx.save();
+      if (i % 4 === 0) {
+        ctx.shadowColor = `rgba(${col},0.9)`;
+        ctx.shadowBlur = 9;
+      }
+      ctx.fillStyle = `rgba(${col},${(0.55 + rnd(i, 8) * 0.45).toFixed(2)})`;
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      ctx.fillStyle = '#fff';
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // a few larger soft embers drifting out, low alpha, no hard edge
+    for (let i = 0; i < 7; i += 1) {
+      const ang = rnd(i, 9) * Math.PI * 2;
+      const dist = 70 + rnd(i, 10) * 130;
+      const px = fx.x + Math.cos(ang) * dist;
+      const py = fx.y + Math.sin(ang) * dist;
+      const r = 7 + rnd(i, 11) * 7;
+      const col = i % 2 ? '255,150,50' : '140,210,255';
+      const g2 = ctx.createRadialGradient(px, py, 0, px, py, r);
+      g2.addColorStop(0, `rgba(${col},0.4)`);
+      g2.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g2;
       ctx.beginPath();
-      ctx.arc(x2, y2, 4, 0, Math.PI * 2);
+      ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
     // burning heart: real fireball art, additive
     drawFireball(ctx, fx.x, fx.y, 210, 0.95);
     // white-hot core
@@ -865,17 +966,18 @@ function drawSparks(ctx, m) {
     ctx.beginPath();
     ctx.arc(fx.x, fx.y, 58, 0, Math.PI * 2);
     ctx.fill();
-    // shockwave rings
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(fx.x, fx.y, 78, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,200,90,0.6)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(fx.x, fx.y, 104, 0, Math.PI * 2);
-    ctx.stroke();
+    // broken shockwave: arc fragments with gaps, not a full diagram circle
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i += 1) {
+      const a0 = rnd(i, 15) * Math.PI * 2;
+      ctx.strokeStyle = `rgba(255,240,200,${(0.3 + rnd(i, 16) * 0.2).toFixed(2)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 82 + i * 7, a0, a0 + 1.1 + rnd(i, 17) * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   // Legacy staging-only fist burst (kept for compatibility; shot 2 now
   // uses the 'clash' kind above).
