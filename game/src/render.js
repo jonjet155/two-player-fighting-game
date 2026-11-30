@@ -940,6 +940,51 @@ function drawHud(ctx, m, time = 0) {
   ctx.fillText('THE ASH BRAWLER', 16, 112);
   ctx.textAlign = 'right';
   ctx.fillText('THE PALE DUELIST', 1264, 112);
+  // GUARD / STUN meter (defender only, fight frames): how close Frost is
+  // to a guard break after Ember's 5-hit combo — 5 segments under his
+  // health bar, so it reads without touching the fighters or the
+  // frame-data / input-history strips below. m.guardB is staged display
+  // state (shots.js); live play leaves it unset and shows no meter.
+  if (m.phase === PHASE_FIGHT && typeof m.guardB === 'number') {
+    const lit = Math.round(Math.max(0, Math.min(1, m.guardB)) * 5);
+    const segW = 40;
+    const segH = 12;
+    const segGap = 6;
+    const segY = 52;
+    const segX1 = 1170;
+    const segX0 = segX1 - (5 * segW + 4 * segGap);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText(`GUARD ${lit}/5`, segX0 - 10, segY + segH);
+    for (let i = 0; i < 5; i += 1) {
+      const sx = segX0 + i * (segW + segGap);
+      ctx.beginPath();
+      ctx.moveTo(sx, segY + segH);
+      ctx.lineTo(sx + 4, segY);
+      ctx.lineTo(sx + segW, segY);
+      ctx.lineTo(sx + segW - 4, segY + segH);
+      ctx.closePath();
+      if (i < lit) {
+        const g = ctx.createLinearGradient(sx, segY, sx + segW, segY);
+        g.addColorStop(0, '#bfe9ff');
+        g.addColorStop(1, '#7fd4ff');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      }
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText('⚡ NEXT HIT STUNS FROST', 1170, segY + segH + 16);
+    ctx.textAlign = 'left';
+  }
   // match score under the timer: round history at a glance
   ctx.textAlign = 'center';
   ctx.font = 'bold 14px sans-serif';
@@ -1748,8 +1793,8 @@ function drawTitle(ctx, time) {
   ctx.font = 'bold 13px sans-serif';
   ctx.fillText(`HEAD TO HEAD — EMBER ${CAMPAIGN.cleared} · FROST 0 · WIN STREAK ★★★ 3 IN A ROW`, 640, 130);
   // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
-  // Rows tightened to 42px (was 50) so the opponent-preview card fits
-  // below without covering anything.
+  // Rows tightened to 38px (was 42) so the node-path strip fits at the
+  // panel's foot without covering anything.
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   roundRect(ctx, 36, 136, 624, 330, 10);
   ctx.fill();
@@ -1766,7 +1811,7 @@ function drawTitle(ctx, time) {
     const col = i < 7 ? 0 : 1;
     const row = i % 7;
     const rx = 56 + col * 304;
-    const ry = 192 + row * 42;
+    const ry = 190 + row * 38;
     if (f.n === CAMPAIGN.current) {
       ctx.fillStyle = 'rgba(255,180,60,0.18)';
       roundRect(ctx, rx - 10, ry - 20, 292, 34, 6);
@@ -1794,6 +1839,64 @@ function drawTitle(ctx, time) {
     }
     ctx.textAlign = 'left';
   }
+  // --- campaign node-path (foot of the ladder panel): the same 14
+  // fights as a connected map — one numbered node per fight, cleared
+  // gold, NEXT ringed, locked dark — so the ladder reads at a glance.
+  // Rows now end at y~420, the panel at y466: divider y432, nodes y452.
+  ctx.strokeStyle = 'rgba(255,214,106,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(56, 432);
+  ctx.lineTo(640, 432);
+  ctx.stroke();
+  const nodeY = 452;
+  const nodeX0 = 66;
+  const nodeX1 = 630;
+  const nodeStep = (nodeX1 - nodeX0) / (CAMPAIGN.total - 1);
+  // the path itself: gold up to NEXT, dim beyond it
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffd76a';
+  ctx.beginPath();
+  ctx.moveTo(nodeX0, nodeY);
+  ctx.lineTo(nodeX0 + nodeStep * (CAMPAIGN.current - 1), nodeY);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.beginPath();
+  ctx.moveTo(nodeX0 + nodeStep * (CAMPAIGN.current - 1), nodeY);
+  ctx.lineTo(nodeX1, nodeY);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 1; i <= CAMPAIGN.total; i += 1) {
+    const nx = nodeX0 + nodeStep * (i - 1);
+    ctx.beginPath();
+    ctx.arc(nx, nodeY, 10, 0, Math.PI * 2);
+    if (i <= CAMPAIGN.cleared) {
+      const g = ctx.createLinearGradient(nx - 10, nodeY, nx + 10, nodeY);
+      g.addColorStop(0, '#fff176');
+      g.addColorStop(1, '#ff7a3c');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.fillStyle = '#201004';
+    } else if (i === CAMPAIGN.current) {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fill();
+      ctx.strokeStyle = '#ffd76a';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffd76a';
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    }
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(String(i), nx, nodeY + 1);
+  }
+  ctx.textBaseline = 'alphabetic';
   // --- upgrades panel (right, top): pick 3, ember costs ---
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   roundRect(ctx, 688, 136, 556, 168, 10);
@@ -1932,6 +2035,64 @@ function drawTitle(ctx, time) {
   ctx.restore();
 }
 
+/**
+ * REMATCH stats comparison (winner screen, top-right, under the KO replay
+ * inset): EMBER vs FROST damage dealt side by side, with hits landed.
+ * Panel x990..1240, y296..436 — clear of the replay inset above (ends
+ * y280) and the fallen Frost's fireball below (starts ~y445). m.rematch
+ * is staged by shots.js; Ember's 90 DMG / 9 hits agree with the
+ * damage-per-round total and the move ladder.
+ */
+function drawRematch(ctx, m) {
+  const r = m.rematch;
+  if (!r) return;
+  const x = 990;
+  const y = 296;
+  const w = 250;
+  const h = 140;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('REMATCH — DAMAGE & HITS', x + w / 2, y + 22);
+  const maxDmg = Math.max(r.a.dmg, r.b.dmg, 1);
+  const barX = x + 72;
+  const barW = 96;
+  const barH = 13;
+  [
+    { name: 'EMBER', color: '#ff7a3c', text: '#ff9a5c', d: r.a },
+    { name: 'FROST', color: '#7fd4ff', text: '#7fd4ff', d: r.b },
+  ].forEach((side, i) => {
+    const ry = y + 52 + i * 34;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = side.text;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(side.name, x + 12, ry);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(barX, ry - barH + 4, barW, barH);
+    ctx.fillStyle = side.color;
+    ctx.fillRect(barX, ry - barH + 4, Math.round(barW * side.d.dmg / maxDmg), barH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, ry - barH + 4, barW, barH);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(`${side.d.dmg} DMG`, barX + barW + 8, ry);
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.font = '12px sans-serif';
+  ctx.fillText(`HITS LANDED — EMBER ${r.a.hits} · FROST ${r.b.hits}`, x + w / 2, y + h - 14);
+  ctx.restore();
+}
+
 function drawWinner(ctx, m, time) {
   drawArena(ctx, time);
   const w = m.winner;
@@ -2023,6 +2184,8 @@ function drawWinner(ctx, m, time) {
   ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 694);
   // KO replay inset, top-right (clear of the WINS! text and the fallen Frost)
   if (m.koReplay) drawReplayInset(ctx, 990, 130, 250, 150, m.koReplay);
+  // REMATCH comparison, top-right under the replay inset
+  drawRematch(ctx, m);
   ctx.restore();
 }
 

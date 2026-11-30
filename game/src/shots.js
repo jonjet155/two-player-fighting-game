@@ -76,6 +76,10 @@ export function stageShot(n, m) {
     // landed real hits, this just freezes the frame at its clearest moment.
     m.combo.a = { hits: 5, dmg: 62, idle: 0 };
     m.combo.b = { hits: 0, dmg: 0, idle: 0 };
+    // staged guard pressure: Ember's 5-hit combo has Frost's guard at
+    // 4/5 — one more hit breaks it (drawHud renders the meter, fight
+    // frames only; no mechanic reads this)
+    m.guardB = 0.8;
     // staged telemetry: 5 of 6 swings connected → ACC 83%
     m.swings = 6;
     m.hitsLanded = 5;
@@ -155,6 +159,9 @@ export function stageShot(n, m) {
   m.moveHits = { jab: 4, kick: 3, special: 2 };
   // staged damage per round: R1 48 + R2 42 = 90, the ladder total above
   m.roundDmg = [48, 42];
+  // staged REMATCH comparison: Ember dealt 90 DMG / 9 hits (agrees with
+  // the round total and the ladder's 4+3+2 hits); Frost dealt 34 / 5
+  m.rematch = { a: { dmg: 90, hits: 9 }, b: { dmg: 34, hits: 5 } };
   // staged KO replay inset: the match-ending special
   m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190 };
   // staged try history: the loop that produced this win — two losses
