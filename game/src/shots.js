@@ -153,6 +153,8 @@ export function stageShot(n, m) {
   m.bestCombo = { hits: 5, dmg: 62 };
   // staged damage ladder: SPECIAL 18×2=36 · KICK 10×3=30 · JAB 6×4=24
   m.moveHits = { jab: 4, kick: 3, special: 2 };
+  // staged damage per round: R1 48 + R2 42 = 90, the ladder total above
+  m.roundDmg = [48, 42];
   // staged KO replay inset: the match-ending special
   m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190 };
   // staged try history: the loop that produced this win — two losses

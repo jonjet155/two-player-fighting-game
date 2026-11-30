@@ -1274,6 +1274,92 @@ function drawReplayInset(ctx, x, y, w, h, ko) {
   ctx.restore();
 }
 
+/**
+ * KO filmstrip (shot 3): the final blow frame by frame — WIND-UP, IMPACT,
+ * LAUNCH, FINISH — as 4 mini frames under the KO replay inset, plus a
+ * breakdown line for the finishing hit. Panel x120..420, y460..610: clear
+ * of the left torch (x40), the inset above (ends y444) and Ember's back
+ * foot (~x440). Drawn only on the KO frame, when koReplay is staged.
+ */
+function drawKoFilmstrip(ctx, m) {
+  const ko = m.koReplay;
+  if (!ko) return;
+  const x = 120;
+  const y = 460;
+  const w = 300;
+  const h = 150;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('FINAL BLOW — FRAME BY FRAME', x + w / 2, y + 20);
+  const frames = [
+    { label: 'WIND-UP', kind: 'windup' },
+    { label: 'IMPACT', kind: 'impact' },
+    { label: 'LAUNCH', kind: 'launch' },
+    { label: 'FINISH', kind: 'finish' },
+  ];
+  const fw = 64;
+  const fh = 80;
+  const gap = 8;
+  const fy = y + 30;
+  frames.forEach((f, i) => {
+    const fx = x + 10 + i * (fw + gap);
+    const cx = fx + fw / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    roundRect(ctx, fx, fy, fw, fh, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,214,106,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const cy = fy + 32;
+    if (f.kind === 'windup') {
+      drawFireball(ctx, cx, cy, 34, 0.8);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(10,10,20,0.9)';
+      ctx.strokeText('H', cx, cy + 4);
+      ctx.fillStyle = '#ffd76a';
+      ctx.fillText('H', cx, cy + 4);
+    } else if (f.kind === 'impact') {
+      drawFireball(ctx, cx, cy, 56, 0.95);
+      drawImpactText(ctx, String(ko.dmg), cx, cy + 7, 20,
+        [[0, '#fff3a0'], [0.5, '#ffd76a'], [1, '#ff8a3c']], 'rgba(255,140,40,0.9)');
+    } else if (f.kind === 'launch') {
+      drawFireball(ctx, cx, cy, 44, 0.9);
+      ctx.font = 'bold 15px sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(10,10,20,0.9)';
+      ctx.strokeText('−18', cx, cy + 5);
+      ctx.fillStyle = '#bfe9ff';
+      ctx.fillText('−18', cx, cy + 5);
+    } else {
+      ctx.fillStyle = '#ffd76a';
+      ctx.font = '900 20px sans-serif';
+      ctx.fillText('K.O.', cx, cy + 7);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText(f.label, cx, fy + fh - 8);
+  });
+  // damage breakdown of the finishing hit: damage · range · round · hits
+  // landed · accuracy — the same staged numbers as the telemetry line
+  const hits = m.hitsLanded || 0;
+  const swings = m.swings || 0;
+  const acc = swings > 0 ? Math.round((hits / swings) * 100) : 100;
+  ctx.fillStyle = '#fff';
+  ctx.font = '12px sans-serif';
+  ctx.fillText(`${ko.dmg} DMG · ${ko.reach} RNG · ROUND 1 · ${hits} HITS · ACC ${acc}%`, x + w / 2, y + h - 12);
+  ctx.restore();
+}
+
 /** Campaign progress bar: 14 segments (cleared / current / locked) + next fight. */
 function drawCampaignBar(ctx, x, y, w) {
   ctx.save();
@@ -1349,6 +1435,64 @@ function drawTryHistory(ctx, m) {
     ctx.fillText(t.note, 780, y);
     ctx.font = 'bold 15px sans-serif';
   });
+  ctx.restore();
+}
+
+/**
+ * Damage-per-round bars (winner screen, top-left): how much of the match's
+ * damage each round dealt, against the move ladder's total. Panel x36..280,
+ * y120..264 — clear of the frame-data strip (x300+), the WINS! text
+ * (x330+, y190+) and the champion (y280+). m.roundDmg is staged by
+ * shots.js and sums to the ladder total.
+ */
+function drawRoundDmg(ctx, m) {
+  const rounds = m.roundDmg || [];
+  if (rounds.length === 0) return;
+  const total = rounds.reduce((a, b) => a + b, 0);
+  const x = 36;
+  const y = 120;
+  const w = 244;
+  const h = 144;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('DAMAGE / ROUND', x + w / 2, y + 22);
+  const barX = x + 48;
+  const barW = 130;
+  const barH = 14;
+  const scale = 60;
+  rounds.forEach((dmg, i) => {
+    const ry = y + 48 + i * 30;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(`R${i + 1}`, x + 14, ry);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(barX, ry - barH + 4, barW, barH);
+    const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    g.addColorStop(0, '#ffc93c');
+    g.addColorStop(1, '#e2482a');
+    ctx.fillStyle = g;
+    ctx.fillRect(barX, ry - barH + 4, Math.round(barW * dmg / scale), barH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, ry - barH + 4, barW, barH);
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(String(dmg), barX + barW + 8, ry);
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.font = '13px sans-serif';
+  ctx.fillText(`TOTAL ${total} DMG · ${rounds.length} ROUNDS`, x + w / 2, y + h - 16);
   ctx.restore();
 }
 
@@ -1598,11 +1742,11 @@ function drawTitle(ctx, time) {
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 20px sans-serif';
   ctx.fillText('★ ROAD TO THE FORGE — ARCADE CAMPAIGN ★', 640, 112);
-  // head-to-head strip: the rivalry record, 13px, between the subtitle
-  // (y112) and the panels (y136)
+  // head-to-head strip: the rivalry record + current win streak, 13px,
+  // between the subtitle (y112) and the panels (y136)
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = 'bold 13px sans-serif';
-  ctx.fillText(`HEAD TO HEAD — EMBER ${CAMPAIGN.cleared} · FROST 0`, 640, 130);
+  ctx.fillText(`HEAD TO HEAD — EMBER ${CAMPAIGN.cleared} · FROST 0 · WIN STREAK ★★★ 3 IN A ROW`, 640, 130);
   // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
   // Rows tightened to 42px (was 50) so the opponent-preview card fits
   // below without covering anything.
@@ -1760,11 +1904,15 @@ function drawTitle(ctx, time) {
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('SIGNATURE — H SPECIAL · EMBER BURST · 18 DMG · 190 RNG', 648, 556);
+  // rival trash-talk: the next foe's own words, so the rivalry reads
+  ctx.fillStyle = '#ffb347';
+  ctx.font = 'italic 14px sans-serif';
+  ctx.fillText(`“Your little fire dies tonight, Ember.” — ${next.name}`, 648, 578);
   ctx.fillStyle = '#7fd4ff';
   ctx.font = '14px sans-serif';
-  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with 1 JAB 6·78.', 648, 590);
+  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with 1 JAB 6·78.', 648, 600);
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.fillText('WEAKNESS — slow recovery after a whiffed special · punish window open.', 648, 616);
+  ctx.fillText('WEAKNESS — slow recovery after a whiffed special · punish window open.', 648, 622);
   // next reward: what the win pays, centred in the card's right block
   // (the left block's RNG bar ends at y627, so the line lives right of
   // the divider, clear of every stat bar)
@@ -1826,6 +1974,8 @@ function drawWinner(ctx, m, time) {
   ctx.textAlign = 'center';
   // frame-data strip, top centre (result screen, same data as the fight)
   drawFrameData(ctx, 84);
+  // damage-per-round bars, top-left (staged by shots.js)
+  drawRoundDmg(ctx, m);
   ctx.fillStyle = w ? w.def.glow : '#fff';
   ctx.font = '900 84px sans-serif';
   ctx.shadowColor = 'rgba(0,0,0,0.8)';
@@ -1918,6 +2068,7 @@ export function draw(ctx, screen, m, time) {
   // from the round-ending hit — see combat.js endRound)
   if (m.phase === PHASE_KO && m.koReplay) {
     drawReplayInset(ctx, 40, 244, 330, 200, m.koReplay);
+    drawKoFilmstrip(ctx, m);
   }
   if (m.phase === PHASE_INTRO) {
     drawBanner(ctx, m.banner, 'First to 2 rounds', false);
