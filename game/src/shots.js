@@ -2,7 +2,7 @@
 // Each scene builds a real match state (no fake pixels): the title pose, a
 // mid-fight frame with both health bars and a special mid-flight, the KO
 // moment, and the winner screen. Same input always gives the same frame.
-import { MOVES } from './config.js';
+import { MAX_HEALTH, MOVES } from './config.js';
 import { makeMatch, PHASE_FIGHT, PHASE_KO, PHASE_MATCH, startMatch, stepMatch } from './combat.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
@@ -76,6 +76,11 @@ export function stageShot(n, m) {
     // landed real hits, this just freezes the frame at its clearest moment.
     m.combo.a = { hits: 5, dmg: 62, idle: 0 };
     m.combo.b = { hits: 0, dmg: 0, idle: 0 };
+    // staged display: the frozen 5-hit combo dealt 62 damage, so Frost's
+    // bar shows it — 100 − 62 = 38, under the 40% DANGER line (render.js
+    // draws the low-health pulse on a bar that low). Staging only; no
+    // combat code reads health again after the freeze.
+    m.b.health = MAX_HEALTH - 62;
     // staged guard pressure: Ember's 5-hit combo has Frost's guard at
     // 4/5 — one more hit breaks it (drawHud renders the meter, fight
     // frames only; no mechanic reads this)
@@ -141,6 +146,7 @@ export function stageShot(n, m) {
     // (Live play fills koReplay from the real round-ending blow — combat.js.)
     m.koReplay = {
       key: 'H', label: 'SPECIAL', dmg: 18, reach: 190,
+      frame: 12, frames: 24,
       tip: 'FROST TIP: block 18·190 — punish with 1 JAB 6·78',
     };
     m.swings = 12;
@@ -163,7 +169,7 @@ export function stageShot(n, m) {
   // the round total and the ladder's 4+3+2 hits); Frost dealt 34 / 5
   m.rematch = { a: { dmg: 90, hits: 9 }, b: { dmg: 34, hits: 5 } };
   // staged KO replay inset: the match-ending special
-  m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190 };
+  m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190, frame: 12, frames: 24 };
   // staged try history: the loop that produced this win — two losses
   // learning the matchup, then the clean 2–0
   m.tryHistory = [

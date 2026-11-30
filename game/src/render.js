@@ -652,6 +652,34 @@ function healthBar(ctx, x, y, w, h, frac, colors, flip) {
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
   ctx.stroke();
+  // DANGER (low health, frac ≤ 40%): a red glow around the bar and the
+  // word DANGER in the drained track, so the losing fighter reads at a
+  // glance. Static (screenshots freeze at time 0); in live play it
+  // appears the moment a bar drops low and clears on a round reset.
+  if (frac <= 0.4) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,59,48,0.9)';
+    ctx.shadowBlur = 12;
+    path();
+    ctx.strokeStyle = '#ff3b30';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    const drained = w * (1 - frac);
+    if (drained >= 100) {
+      const dcx = flip ? x + drained / 2 : x + w - drained / 2;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 13px sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(10,4,4,0.9)';
+      ctx.strokeText('⚠ DANGER', dcx, y + h / 2);
+      ctx.fillStyle = '#ff6b5e';
+      ctx.fillText('⚠ DANGER', dcx, y + h / 2);
+      ctx.restore();
+    }
+  }
   // lightning bolt in a circle at the bar's outer end
   const cx = flip ? x + w - 10 : x + 10;
   const cy = y + h / 2;
@@ -1276,8 +1304,20 @@ function drawReplayInset(ctx, x, y, w, h, ko) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd76a';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('▶ KO REPLAY ×0.5', x + 12, y + 22);
+  // header: slow-mo replay + the frozen frame counter (staged shots set
+  // ko.frame/ko.frames; live play leaves them unset and shows the plain
+  // header). One line, auto-fit so the narrow winner-screen inset
+  // (w250) never clips it.
+  const header = ko.frame != null
+    ? `▶ KO REPLAY ×0.5 · FRAME ${ko.frame}/${ko.frames}`
+    : '▶ KO REPLAY ×0.5';
+  let hpx = 14;
+  ctx.font = `bold ${hpx}px sans-serif`;
+  while (hpx > 10 && ctx.measureText(header).width > w - 24) {
+    hpx -= 1;
+    ctx.font = `bold ${hpx}px sans-serif`;
+  }
+  ctx.fillText(header, x + 12, y + 22);
   // frozen impact burst at the inset centre
   const cx = x + w / 2;
   const cy = y + h / 2 + (ko.tip ? -6 : 6);
@@ -2158,8 +2198,20 @@ function drawWinner(ctx, m, time) {
     const n = mh[name] || 0;
     return `${label} ${MOVES[name].damage}×${n}=${MOVES[name].damage * n}`;
   }).join('  ·  ');
+  // MVP MOVE: the move that dealt the most damage this match (damage ×
+  // hits), computed from the same ladder data so badge and ladder agree.
+  // The key letter follows the winner's side (F/G/H Ember, 1/2/3 Frost).
+  const mvpKeys = m.winner === m.b
+    ? { jab: '1', kick: '2', special: '3' }
+    : { jab: 'F', kick: 'G', special: 'H' };
+  let mvp = null;
+  for (const name of ['special', 'kick', 'jab']) {
+    const n = mh[name] || 0;
+    const total = MOVES[name].damage * n;
+    if (n > 0 && (!mvp || total > mvp.total)) mvp = { name, n, total };
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  roundRect(ctx, 400, 396, 480, 108, 10);
+  roundRect(ctx, 400, 392, 480, 124, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.65)';
   ctx.lineWidth = 1.5;
@@ -2167,13 +2219,28 @@ function drawWinner(ctx, m, time) {
   if (m.bestCombo) {
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(`BEST COMBO  ${m.bestCombo.hits} HITS · ${m.bestCombo.dmg} DAMAGE`, 640, 424);
+    ctx.fillText(`BEST COMBO  ${m.bestCombo.hits} HITS · ${m.bestCombo.dmg} DAMAGE`, 640, 420);
   }
   ctx.fillStyle = '#fff';
   ctx.font = '16px sans-serif';
-  ctx.fillText(`LADDER — ${ladder}`, 640, 456);
+  ctx.fillText(`LADDER — ${ladder}`, 640, 448);
+  if (mvp) {
+    const pill = `★ MVP MOVE — ${mvpKeys[mvp.name]} ${mvp.name.toUpperCase()} · ${MOVES[mvp.name].damage} DMG ×${mvp.n} = ${mvp.total} DMG`;
+    ctx.font = 'bold 16px sans-serif';
+    const pw = Math.min(452, ctx.measureText(pill).width + 28);
+    ctx.fillStyle = 'rgba(255,180,60,0.2)';
+    roundRect(ctx, 640 - pw / 2, 458, pw, 28, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd76a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#ffd76a';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pill, 640, 473);
+    ctx.textBaseline = 'alphabetic';
+  }
   ctx.font = '17px sans-serif';
-  ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 488);
+  ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 506);
   // campaign progress: 3/14 cleared, next opponent (lifted 6px so the
   // try-history panel below clears both it and the footer)
   drawCampaignBar(ctx, 360, 522, 560);
