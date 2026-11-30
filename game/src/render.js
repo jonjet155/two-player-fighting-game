@@ -1051,10 +1051,17 @@ function drawHud(ctx, m, time = 0) {
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fillText(`EMBER ${m.a.roundsWon} — ${m.b.roundsWon} FROST · FIRST TO 2`, 640, 108);
   // CROWD HYPE meter under the score: display-only, driven by combo hits
-  // + damage dealt (KO = max). Segmented like the POWER meters.
-  const hype = m.phase === PHASE_KO ? 1 : Math.max(0.3, Math.min(1,
+  // + damage dealt (KO = max). A flawless round maxes it too: the crowd
+  // roars loudest for a perfect round — a blitz that deals damage while
+  // taking none is the most exciting outcome, so once any damage has been
+  // dealt and one fighter is still untouched, hype is 1. (At the opening
+  // bell, with no damage dealt yet, the meter stays at its 30% base.)
+  const dmgDealt = (MAX_HEALTH - m.a.health) + (MAX_HEALTH - m.b.health);
+  const flawless = dmgDealt > 0
+    && (m.a.health === MAX_HEALTH || m.b.health === MAX_HEALTH);
+  const hype = m.phase === PHASE_KO || flawless ? 1 : Math.max(0.3, Math.min(1,
     0.3 + (m.combo.a.hits + m.combo.b.hits) * 0.09
-    + ((MAX_HEALTH - m.a.health) + (MAX_HEALTH - m.b.health)) / (2 * MAX_HEALTH) * 0.5));
+    + dmgDealt / (2 * MAX_HEALTH) * 0.5));
   const hypeLit = Math.round(hype * 10);
   ctx.font = 'bold 12px sans-serif';
   ctx.fillStyle = '#ffd76a';
