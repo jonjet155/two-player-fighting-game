@@ -656,6 +656,9 @@ function healthBar(ctx, x, y, w, h, frac, colors, flip) {
   // word DANGER in the drained track, so the losing fighter reads at a
   // glance. Static (screenshots freeze at time 0); in live play it
   // appears the moment a bar drops low and clears on a round reset.
+  // 0 HP is not low health — it is a K.O.: the drained track reads
+  // "K.O." instead, so the label never lingers stale on an empty bar
+  // (shot 3); low-but-nonzero HP keeps the DANGER pulse (shot 2).
   if (frac <= 0.4) {
     ctx.save();
     ctx.shadowColor = 'rgba(255,59,48,0.9)';
@@ -668,15 +671,16 @@ function healthBar(ctx, x, y, w, h, frac, colors, flip) {
     const drained = w * (1 - frac);
     if (drained >= 100) {
       const dcx = flip ? x + drained / 2 : x + w - drained / 2;
+      const ko = frac === 0;
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 13px sans-serif';
+      ctx.font = ko ? '900 16px sans-serif' : '900 13px sans-serif';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,4,4,0.9)';
-      ctx.strokeText('⚠ DANGER', dcx, y + h / 2);
-      ctx.fillStyle = '#ff6b5e';
-      ctx.fillText('⚠ DANGER', dcx, y + h / 2);
+      ctx.strokeText(ko ? 'K.O.' : '⚠ DANGER', dcx, y + h / 2);
+      ctx.fillStyle = ko ? '#fff' : '#ff6b5e';
+      ctx.fillText(ko ? 'K.O.' : '⚠ DANGER', dcx, y + h / 2);
       ctx.restore();
     }
   }
@@ -925,6 +929,30 @@ function drawPowerMeter(ctx, x, y, frac, flip, label, time = 0) {
   }
 }
 
+/**
+ * FLAWLESS badge — a gold pill marking a round won with no damage taken
+ * (staged: m.flawless, shots 3+4). The caller picks a spot clear of the
+ * HUD and the fighters; `cx` is the pill centre, `y` its top edge.
+ */
+function drawFlawlessBadge(ctx, cx, y) {
+  const label = '★ FLAWLESS — NO DAMAGE TAKEN';
+  ctx.save();
+  ctx.font = 'bold 14px sans-serif';
+  const w = Math.ceil(ctx.measureText(label).width) + 32;
+  const h = 24;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  roundRect(ctx, cx - w / 2, y, w, h, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd76a';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd76a';
+  ctx.fillText(label, cx, y + h / 2 + 1);
+  ctx.restore();
+}
+
 function drawHud(ctx, m, time = 0) {
   // top legibility veil: the bright sunset would wash the bars out
   const veil = ctx.createLinearGradient(0, 0, 0, 120);
@@ -947,6 +975,10 @@ function drawHud(ctx, m, time = 0) {
   const barY = 16;
   healthBar(ctx, 110, barY, barW, 26, m.a.health / MAX_HEALTH, ['#ffc93c', '#ff7a3c', '#e2482a'], false);
   healthBar(ctx, 1280 - 110 - barW, barY, barW, 26, m.b.health / MAX_HEALTH, ['#e2482a', '#ff5f8f', '#ff9ec4'], true);
+  // FLAWLESS badge (staged KO, shot 3): Ember's bar is full — the round
+  // was won with no damage taken. Centred under his bar, clear of the
+  // name plate below it and the timer to the right.
+  if (m.flawless && m.phase === PHASE_KO) drawFlawlessBadge(ctx, 110 + barW / 2, 50);
   // round pips flanking the timer
   drawPips(ctx, 578, 29, m.a.roundsWon, '#ffb347');
   drawPips(ctx, 676, 29, m.b.roundsWon, '#7fd4ff');
@@ -1484,21 +1516,31 @@ function drawCampaignBar(ctx, x, y, w) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText(`NEXT: FIGHT ${CAMPAIGN.current} — ${next.name}`, x + w / 2, y + 62);
+  // the fight after that, so the campaign reads as still moving — the
+  // winner screen is the only place this bar is drawn. LADDER is
+  // 0-indexed and current is 1-based, so index `current` is the next one.
+  const after = LADDER[CAMPAIGN.current];
+  if (after) {
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(`NEXT: FIGHT ${after.n} — ${after.name}`, x + w / 2, y + 80);
+  }
   ctx.restore();
 }
 
 /**
  * Try history: the improve-the-build loop on the winner screen — each
  * attempt at this match with its result, the last one the win. Panel sits
- * between the campaign bar and the footer (y594..664), centre column only,
- * clear of both fighters.
+ * between the campaign bar and the footer (y612..682), centre column only,
+ * clear of both fighters. (Lifted 18px from y594 when the campaign bar
+ * gained its FIGHT 5 preview line underneath the NEXT line.)
  */
 function drawTryHistory(ctx, m) {
   const tries = m.tryHistory || [];
   if (tries.length === 0) return;
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  roundRect(ctx, 400, 594, 480, 70, 10);
+  roundRect(ctx, 400, 612, 480, 70, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.65)';
   ctx.lineWidth = 1.5;
@@ -1507,10 +1549,10 @@ function drawTryHistory(ctx, m) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 609);
+  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 627);
   ctx.font = 'bold 15px sans-serif';
   tries.forEach((t, i) => {
-    const y = 627 + i * 15;
+    const y = 645 + i * 15;
     ctx.fillStyle = '#ffd76a';
     ctx.fillText(`TRY ${t.n}`, 500, y);
     ctx.fillStyle = t.result === 'WON' ? '#7ddb7d' : '#ff8a7a';
@@ -2175,6 +2217,10 @@ function drawWinner(ctx, m, time) {
   ctx.textAlign = 'center';
   // frame-data strip, top centre (result screen, same data as the fight)
   drawFrameData(ctx, 84);
+  // FLAWLESS badge (shot 4): the KO round was won with no damage taken.
+  // Centred under the frame-data strip, clear of the WINS! text below
+  // and the side panels.
+  if (m.flawless) drawFlawlessBadge(ctx, 640, 132);
   // damage-per-round bars, top-left (staged by shots.js)
   drawRoundDmg(ctx, m);
   ctx.fillStyle = w ? w.def.glow : '#fff';
@@ -2241,8 +2287,8 @@ function drawWinner(ctx, m, time) {
   }
   ctx.font = '17px sans-serif';
   ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 506);
-  // campaign progress: 3/14 cleared, next opponent (lifted 6px so the
-  // try-history panel below clears both it and the footer)
+  // campaign progress: 3/14 cleared, next opponent + the fight after
+  // (the try-history panel below sits at y612 to clear the preview line)
   drawCampaignBar(ctx, 360, 522, 560);
   // try history: the loop that produced this win
   if (m.tryHistory) drawTryHistory(ctx, m);

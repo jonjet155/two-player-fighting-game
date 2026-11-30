@@ -151,6 +151,10 @@ export function stageShot(n, m) {
     };
     m.swings = 12;
     m.hitsLanded = 9;
+    // staged FLAWLESS: the script has Frost never landing a hit, so
+    // Ember's bar is still full at the KO — the round was won with no
+    // damage taken (render.js draws the badge under his bar)
+    m.flawless = true;
     return { screen: SCREEN_PLAY };
   }
   // 4: winner screen — Ember takes the match 2–0
@@ -170,6 +174,9 @@ export function stageShot(n, m) {
   m.rematch = { a: { dmg: 90, hits: 9 }, b: { dmg: 34, hits: 5 } };
   // staged KO replay inset: the match-ending special
   m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190, frame: 12, frames: 24 };
+  // staged FLAWLESS: the match-ending KO round was won with no damage
+  // taken (render.js draws the badge under the frame-data strip)
+  m.flawless = true;
   // staged try history: the loop that produced this win — two losses
   // learning the matchup, then the clean 2–0
   m.tryHistory = [
