@@ -40,6 +40,6 @@ export const UPGRADES = [
 // Saved builds / loadouts: three slots with different stat spreads.
 export const BUILDS = [
   { name: 'BRAWLER', stats: 'DMG +4 · HP 120 · SUPER SLOW' },
-  { name: 'FROSTBITE', stats: 'DMG +2 · HP 90 · SUPER FAST' },
+  { name: 'FROSTBITE', stats: 'DMG +2 · HP 100 · SUPER FAST' },
   { name: 'BALANCED', stats: 'DMG +2 · HP 100 · SUPER NORMAL' },
 ];
