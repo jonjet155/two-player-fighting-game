@@ -2281,7 +2281,12 @@ function drawTitle(ctx, time) {
   ctx.fillText(`“Your little fire dies tonight, Ember.” — ${next.name}`, 648, 578);
   ctx.fillStyle = '#7fd4ff';
   ctx.font = '14px sans-serif';
-  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with NUM1 JAB 6·78.', 648, 600);
+  // SCOUT TIP — advice to the campaign hero (Ember) for the next fight:
+  // the foe's H SPECIAL is Ember's own special, so the punish key is
+  // Ember's jab (F), not Frost's NUM1. (The KO-replay tip in combat.js is
+  // addressed to the loser, so it keeps the loser's key — this one is
+  // addressed to the hero going in.)
+  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with F JAB 6·78.', 648, 600);
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.fillText('WEAKNESS — slow recovery after a whiffed special · punish window open.', 648, 622);
   // next reward: what the win pays, centred in the card's right block
