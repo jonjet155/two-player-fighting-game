@@ -122,6 +122,8 @@ export function stageShot(n, m) {
   m.roundsA = 2;
   m.roundsB = 0;
   m.winner = m.a;
+  // staged display state for the winner stats panel (best combo of the match)
+  m.bestCombo = { hits: 5, dmg: 62 };
   // defeated Frost lies on the floor, right side — pulled left from his
   // default x so the fallen sprite is not clipped by the frame edge
   m.b.x = 850;

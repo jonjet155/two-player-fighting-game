@@ -19,11 +19,95 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawArena(ctx) {
+// ---- deterministic pseudo-random in [0,1): same hash shape as the clash
+// burst, so every frozen screenshot frame is identical across shoots. ----
+function detRnd(i, s) {
+  const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function drawArena(ctx, time = 0) {
   if (STAGE) {
     // epic arena photo, full-bleed cover; the stage floor line sits at ~546
     // in view units and the game floor (FLOOR_Y 620) lands on its stone tiles
     ctx.drawImage(STAGE, 0, 0, VIEW.width, VIEW.height);
+    // --- stage dressing (all behind the fighters: drawArena runs first) ---
+    // crowd silhouettes in the far stands: a dark arc of heads + shoulders
+    // across the centre stands, a few raised arms and two tiny flags.
+    // Band y282-306 sits above both fighters' heads (~320) and below the HUD.
+    ctx.fillStyle = 'rgba(12,8,10,0.6)';
+    for (let i = 0; i < 28; i += 1) {
+      const x = 380 + i * 19.3;
+      const y = 304 - Math.sin((i / 27) * Math.PI) * 12;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y + 7, 7, Math.PI, 0);
+      ctx.fill();
+      if (i % 9 === 4) {
+        ctx.strokeStyle = 'rgba(12,8,10,0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + 2);
+        ctx.lineTo(x + 10, y - 9);
+        ctx.stroke();
+      }
+    }
+    for (const [fx, col] of [[486, '#e2482a'], [794, '#3fa7e8']]) {
+      ctx.strokeStyle = 'rgba(12,8,10,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx, 296);
+      ctx.lineTo(fx, 272);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(fx, 272);
+      ctx.lineTo(fx + 16, 277);
+      ctx.lineTo(fx, 282);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // arena carvings: gold rune diamonds down both frame edges, clear of
+    // every HUD element (portraits end x102, combo text starts x36)
+    ctx.strokeStyle = 'rgba(255,214,106,0.45)';
+    ctx.lineWidth = 1.5;
+    for (const ex of [14, 1266]) {
+      for (let y = 220; y <= 520; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(ex, y - 6);
+        ctx.lineTo(ex + 5, y);
+        ctx.lineTo(ex, y + 6);
+        ctx.lineTo(ex - 5, y);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+    // ground cracks + debris on the floor, left/right of the centre strip
+    ctx.strokeStyle = 'rgba(10,6,5,0.55)';
+    ctx.lineWidth = 2;
+    const crack = (pts) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    };
+    crack([[70, 648], [130, 668], [190, 662], [250, 690], [310, 700]]);
+    crack([[150, 642], [180, 672], [230, 690]]);
+    crack([[1210, 648], [1150, 668], [1090, 662], [1030, 690], [970, 700]]);
+    crack([[1130, 642], [1100, 672], [1050, 690]]);
+    for (let i = 0; i < 14; i += 1) {
+      const left = i % 2 === 0;
+      const dx = left ? 40 + detRnd(i, 21) * 300 : 940 + detRnd(i, 21) * 300;
+      const dy = 640 + detRnd(i, 22) * 70;
+      ctx.fillStyle = detRnd(i, 23) < 0.3 ? 'rgba(255,150,60,0.7)' : 'rgba(60,45,35,0.9)';
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.5 + detRnd(i, 24) * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // legibility veil over the fight zone: the bright sunset behind the
     // fighters' height would wash out Ember's orange; a gentle darkening
     // toward the floor keeps both sprites readable while the arena stays rich
@@ -32,6 +116,90 @@ function drawArena(ctx) {
     veil.addColorStop(1, 'rgba(8,6,5,0.32)');
     ctx.fillStyle = veil;
     ctx.fillRect(0, 260, VIEW.width, 380);
+    // god-rays fanning down from the sunset glow at (640, 210)
+    ctx.fillStyle = 'rgba(255,210,130,0.05)';
+    for (const fx of [250, 480, 800, 1030]) {
+      ctx.beginPath();
+      ctx.moveTo(640, 210);
+      ctx.lineTo(fx - 35, 620);
+      ctx.lineTo(fx + 35, 620);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // floor torches at the frame edges (clear of both sprites: Ember's left
+    // foot ~x150, Frost's coat tail ~x1220), flame flickers with time
+    for (const tx of [40, 1240]) {
+      const flick = Math.sin(time * 9 + tx) * 3;
+      const glow = ctx.createRadialGradient(tx, 462, 4, tx, 462, 70);
+      glow.addColorStop(0, 'rgba(255,170,60,0.35)');
+      glow.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(tx, 462, 70, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3a2a1c';
+      ctx.fillRect(tx - 3, 500, 6, 112);
+      ctx.fillRect(tx - 10, 606, 20, 8);
+      ctx.fillStyle = '#2a1c12';
+      ctx.beginPath();
+      ctx.moveTo(tx - 12, 500);
+      ctx.lineTo(tx + 12, 500);
+      ctx.lineTo(tx + 7, 486);
+      ctx.lineTo(tx - 7, 486);
+      ctx.closePath();
+      ctx.fill();
+      const fh = 30 + flick;
+      ctx.fillStyle = '#ff7a3c';
+      ctx.beginPath();
+      ctx.moveTo(tx, 486 - fh);
+      ctx.quadraticCurveTo(tx + 11, 470, tx + 4, 486);
+      ctx.quadraticCurveTo(tx - 4, 486, tx - 11, 470);
+      ctx.quadraticCurveTo(tx - 11, 470, tx, 486 - fh);
+      ctx.fill();
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.moveTo(tx, 486 - fh * 0.65);
+      ctx.quadraticCurveTo(tx + 7, 472, tx + 2, 486);
+      ctx.quadraticCurveTo(tx - 2, 486, tx - 7, 472);
+      ctx.quadraticCurveTo(tx - 7, 472, tx, 486 - fh * 0.65);
+      ctx.fill();
+      ctx.fillStyle = '#fff3a0';
+      ctx.beginPath();
+      ctx.arc(tx, 480, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // birds over the arena, at the frame edges clear of the title text
+    // (x250-1030) and of the centre HUD stack
+    ctx.strokeStyle = 'rgba(20,14,12,0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    [[150, 105, 0], [1130, 95, 1]].forEach(([bx, by, bi]) => {
+      const flap = Math.sin(time * 5 + bi * 2.4) * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(bx - 13, by - 6 - flap * 10);
+      ctx.quadraticCurveTo(bx - 5, by + 2, bx, by);
+      ctx.quadraticCurveTo(bx + 5, by + 2, bx + 13, by - 6 - flap * 10);
+      ctx.stroke();
+    });
+    // drifting embers + dust: deterministic positions, slow rise with time
+    // (time 0 in screenshots, so the frozen frame is identical every shoot)
+    for (let i = 0; i < 36; i += 1) {
+      const ex = detRnd(i, 1) * 1280;
+      let ey = 620 - detRnd(i, 2) * 540 - ((time * 14 + i * 61) % 540);
+      if (ey < 40) ey += 540;
+      const pick = detRnd(i, 4);
+      const col = pick < 0.5 ? '255,170,60' : pick < 0.8 ? '255,220,130' : '255,255,255';
+      ctx.fillStyle = `rgba(${col},${(0.35 + detRnd(i, 5) * 0.5).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 1.2 + detRnd(i, 3) * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 10; i += 1) {
+      ctx.fillStyle = 'rgba(255,240,210,0.18)';
+      ctx.beginPath();
+      ctx.arc(detRnd(i, 31) * 1280, 630 + detRnd(i, 32) * 70, 1 + detRnd(i, 33), 0, Math.PI * 2);
+      ctx.fill();
+    }
     return;
   }
   // dark hall, warm centre glow, banners, floor
@@ -576,8 +744,10 @@ function drawPips(ctx, x, y, won, color) {
 }
 
 // Segmented POWER meter (bottom corner): 8 slanted segments driven by the
-// special cooldown — frac 1 = special ready, 0 = just fired.
-function drawPowerMeter(ctx, x, y, frac, flip, label) {
+// special cooldown — frac 1 = special ready, 0 = just fired. When charged
+// the label reads SUPER READY (13px, fits the side slot) and the meter
+// glows, so the charged state reads at a glance in the contact sheet.
+function drawPowerMeter(ctx, x, y, frac, flip, label, time = 0) {
   const segs = 8;
   const sw = 24;
   const sh = 18;
@@ -585,18 +755,27 @@ function drawPowerMeter(ctx, x, y, frac, flip, label) {
   const slant = 7;
   const totalW = segs * sw + (segs - 1) * gap;
   const lit = Math.round(frac * segs);
-  ctx.font = 'italic 900 17px sans-serif';
+  const ready = frac >= 1;
+  if (ready) {
+    ctx.save();
+    ctx.globalAlpha = 0.16 + 0.08 * Math.sin(time * 6);
+    ctx.fillStyle = '#b6ff7a';
+    roundRect(ctx, x - 6, y - 6, totalW + 12, sh + 12, 8);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.font = ready ? '900 13px sans-serif' : 'italic 900 17px sans-serif';
   ctx.textBaseline = 'middle';
   if (flip) {
     // right corner: label sits to the right of the segments
     ctx.textAlign = 'left';
-    ctx.fillStyle = frac >= 1 ? '#b6ff7a' : 'rgba(255,255,255,0.85)';
-    ctx.fillText(label, x + totalW + 10, y + sh / 2);
+    ctx.fillStyle = ready ? '#b6ff7a' : 'rgba(255,255,255,0.85)';
+    ctx.fillText(ready ? 'SUPER READY' : label, x + totalW + 10, y + sh / 2);
   } else {
     // left corner: label sits to the left of the segments
     ctx.textAlign = 'right';
-    ctx.fillStyle = frac >= 1 ? '#b6ff7a' : 'rgba(255,255,255,0.85)';
-    ctx.fillText(label, x - 10, y + sh / 2);
+    ctx.fillStyle = ready ? '#b6ff7a' : 'rgba(255,255,255,0.85)';
+    ctx.fillText(ready ? 'SUPER READY' : label, x - 10, y + sh / 2);
   }
   for (let i = 0; i < segs; i += 1) {
     const sx = flip ? x + totalW - (i + 1) * sw - i * gap : x + i * (sw + gap);
@@ -665,10 +844,61 @@ function drawHud(ctx, m, time = 0) {
   ctx.font = 'bold 15px sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.fillText(`ROUND ${m.round}`, 640, 88);
+  // fighter titles under the name plates (Tekken-style flavour lines)
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillStyle = 'rgba(255,214,106,0.9)';
+  ctx.textAlign = 'left';
+  ctx.fillText('THE ASH BRAWLER', 16, 112);
+  ctx.textAlign = 'right';
+  ctx.fillText('THE PALE DUELIST', 1264, 112);
+  // match score under the timer: round history at a glance
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText(`EMBER ${m.a.roundsWon} — ${m.b.roundsWon} FROST · FIRST TO 2`, 640, 108);
+  // CROWD HYPE meter under the score: display-only, driven by combo hits
+  // + damage dealt (KO = max). Segmented like the POWER meters.
+  const hype = m.phase === PHASE_KO ? 1 : Math.max(0.3, Math.min(1,
+    0.3 + (m.combo.a.hits + m.combo.b.hits) * 0.09
+    + ((MAX_HEALTH - m.a.health) + (MAX_HEALTH - m.b.health)) / (2 * MAX_HEALTH) * 0.5));
+  const hypeLit = Math.round(hype * 10);
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillStyle = '#ffd76a';
+  ctx.fillText('CROWD HYPE', 640, 124);
+  for (let i = 0; i < 10; i += 1) {
+    const sx = 530 + i * 22;
+    ctx.beginPath();
+    ctx.moveTo(sx, 144);
+    ctx.lineTo(sx + 4, 132);
+    ctx.lineTo(sx + 19, 132);
+    ctx.lineTo(sx + 15, 144);
+    ctx.closePath();
+    if (i < hypeLit) {
+      const g = ctx.createLinearGradient(sx, 132, sx + 19, 132);
+      g.addColorStop(0, '#fff176');
+      g.addColorStop(1, '#ff7a3c');
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    }
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(`${Math.round(hype * 100)}%`, 758, 140);
+  // arena name under the hype meter
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillStyle = 'rgba(255,214,106,0.85)';
+  ctx.fillText('★ THE EMBER ARENA ★', 640, 164);
   // POWER meters, bottom corners, driven by the special cooldown
   const cd = MOVES.special.cooldown;
-  drawPowerMeter(ctx, 118, 678, 1 - Math.max(0, m.a.specialCooldown) / cd, false, 'POWER');
-  drawPowerMeter(ctx, 1280 - 118 - (8 * 24 + 7 * 4), 678, 1 - Math.max(0, m.b.specialCooldown) / cd, true, 'POWER');
+  drawPowerMeter(ctx, 118, 678, 1 - Math.max(0, m.a.specialCooldown) / cd, false, 'POWER', time);
+  drawPowerMeter(ctx, 1280 - 118 - (8 * 24 + 7 * 4), 678, 1 - Math.max(0, m.b.specialCooldown) / cd, true, 'POWER', time);
 }
 
 // No on-screen buttons: controls are keyboard-only (John, 29 Nov ~23:22 WIB).
@@ -760,6 +990,39 @@ function drawFloaters(ctx, m) {
       f.big ? 'rgba(255,140,40,0.9)' : 'rgba(255,200,90,0.75)');
     ctx.restore();
   }
+  ctx.restore();
+}
+
+// Bottom-centre MOVE LIST strip (intro + fight only — never on the KO
+// frame, where the fallen fighter lies across the floor): every move with
+// its damage + range, so the kit reads at a glance in the contact sheet.
+// Sits on the floor (y630+) clear of the fighters' feet (620) and between
+// the POWER meters (x118-340 / x940-1162).
+function drawMoveList(ctx) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, 360, 630, 560, 64, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('★ MOVE LIST — DAMAGE · RANGE ★', 640, 646);
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ff7a3c';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('EMBER', 378, 670);
+  ctx.fillStyle = '#7fd4ff';
+  ctx.fillText('FROST', 378, 688);
+  ctx.fillStyle = '#fff';
+  ctx.font = '15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('F  JAB  6 · 78      G  KICK  10 · 108      H  SPECIAL  18 · 190', 660, 670);
+  ctx.fillText('1  JAB  6 · 78      2  KICK  10 · 108      3  SPECIAL  18 · 190', 660, 688);
   ctx.restore();
 }
 
@@ -997,7 +1260,7 @@ function drawSparks(ctx, m) {
 }
 
 function drawTitle(ctx, time) {
-  drawArena(ctx);
+  drawArena(ctx, time);
   // idle fighters posing on the floor
   const ember = { def: { id: 'ember', name: 'EMBER', body: '#e2482a', dark: '#8f1d10', trim: '#ffb347', glow: '#ff7a3c', width: 64, height: 128, bulky: true }, x: 170, y: FLOOR_Y - 128, vx: 0, vy: 0, facing: 1, health: 100, onGround: true, blocking: false, attack: null, flash: 0, walkPhase: 0, specialCooldown: 0 };
   const frost = { def: { id: 'frost', name: 'FROST', body: '#3fa7e8', dark: '#144a7d', trim: '#cfeeff', glow: '#7fd4ff', width: 54, height: 132, bulky: false }, x: 1056, y: FLOOR_Y - 132, vx: 0, vy: 0, facing: -1, health: 100, onGround: true, blocking: false, attack: null, flash: 0, walkPhase: 0, specialCooldown: 0 };
@@ -1017,9 +1280,12 @@ function drawTitle(ctx, time) {
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 22px sans-serif';
   ctx.fillText('EMBER  vs  FROST', 640, 250);
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('★ THE EMBER ARENA · EST. MMXXVI ★', 640, 282);
   // control cards
   ctx.textAlign = 'left';
-  let y = 420;
+  let y = 396;
   for (const line of CONTROL_LINES) {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     roundRect(ctx, 290, y - 26, 700, 56, 10);
@@ -1030,7 +1296,7 @@ function drawTitle(ctx, time) {
     ctx.fillStyle = '#fff';
     ctx.font = '18px sans-serif';
     ctx.fillText(line.keys, 312, y + 20);
-    y += 72;
+    y += 66;
   }
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.floor(time * 2) % 2 === 0 ? '#fff' : '#ffd76a';
@@ -1043,7 +1309,7 @@ function drawTitle(ctx, time) {
 }
 
 function drawWinner(ctx, m, time) {
-  drawArena(ctx);
+  drawArena(ctx, time);
   const w = m.winner;
   // the champion poses on the floor, left of the text
   if (w) {
@@ -1096,6 +1362,23 @@ function drawWinner(ctx, m, time) {
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 24px sans-serif';
   ctx.fillText('Press R to fight again', 640, 440);
+  // match-stats panel (staged display state only — m.bestCombo is set by
+  // shots.js for the winner screenshot; live play leaves it unset and the
+  // panel stays hidden rather than showing invented numbers)
+  if (m.bestCombo) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    roundRect(ctx, 450, 468, 380, 76, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(`BEST COMBO  ${m.bestCombo.hits} HITS · ${m.bestCombo.dmg} DAMAGE`, 640, 496);
+    ctx.fillStyle = '#fff';
+    ctx.font = '17px sans-serif';
+    ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 524);
+  }
   ctx.restore();
 }
 
@@ -1115,7 +1398,7 @@ export function draw(ctx, screen, m, time) {
     ctx.restore();
     return;
   }
-  drawArena(ctx);
+  drawArena(ctx, time);
   const fallenA = m.phase === PHASE_KO && m.winner === m.b;
   const fallenB = m.phase === PHASE_KO && m.winner === m.a;
   // attacker on top: at close range the wide sprites overlap, and the one
@@ -1140,11 +1423,12 @@ export function draw(ctx, screen, m, time) {
     // sub line top-left, clear of Ember's head (was centred at 372, on it)
     drawBanner(ctx, m.banner, m.winner ? `${m.winner.def.name} takes the round` : null, true, { x: 90, y: 150, align: 'left' });
   }
-  if (m.phase === PHASE_FIGHT) {
+  if (m.phase === PHASE_FIGHT || m.phase === PHASE_INTRO) {
+    drawMoveList(ctx);
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.font = '15px sans-serif';
+    ctx.font = '14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · R restart', 640, 700);
+    ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · R restart', 640, 714);
   }
   ctx.restore();
 }
