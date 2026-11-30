@@ -935,7 +935,7 @@ function drawPowerMeter(ctx, x, y, frac, flip, label, time = 0) {
  * HUD and the fighters; `cx` is the pill centre, `y` its top edge.
  */
 function drawFlawlessBadge(ctx, cx, y) {
-  const label = '★ FLAWLESS — NO DAMAGE TAKEN';
+  const label = '★ FLAWLESS — ROUND 1 · NO DAMAGE TAKEN';
   ctx.save();
   ctx.font = 'bold 14px sans-serif';
   const w = Math.ceil(ctx.measureText(label).width) + 32;
