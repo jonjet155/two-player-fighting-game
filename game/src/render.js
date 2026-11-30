@@ -1287,15 +1287,15 @@ function drawFrameData(ctx, y) {
   });
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  roundRect(ctx, 300, y, 680, 30, 8);
+  roundRect(ctx, 290, y, 700, 30, 8);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.6)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 13px sans-serif';
+  ctx.font = 'bold 15px sans-serif';
   const label = 'FRAME DATA — ';
-  const body = parts.join('   ·   ');
+  const body = parts.join(' · ');
   const lw = ctx.measureText(label).width;
   const bw = ctx.measureText(body).width;
   const x0 = 640 - (lw + bw) / 2;
