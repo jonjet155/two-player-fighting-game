@@ -1501,13 +1501,17 @@ function drawKoFilmstrip(ctx, m) {
       drawImpactText(ctx, String(ko.dmg), cx, cy + 7, 20,
         [[0, '#fff3a0'], [0.5, '#ffd76a'], [1, '#ff8a3c']], 'rgba(255,140,40,0.9)');
     } else if (f.kind === 'launch') {
+      // LAUNCH shows the same 18 as a health delta: the SPECIAL deals
+      // 18 DMG (config.js, ko.dmg), so Frost loses 18 HP as he is
+      // launched — NOT knockback (special knock is 560 px/s) and NOT
+      // frames. The unit is HP; the value is unchanged.
       drawFireball(ctx, cx, cy, 44, 0.9);
       ctx.font = 'bold 15px sans-serif';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,10,20,0.9)';
-      ctx.strokeText('−18', cx, cy + 5);
+      ctx.strokeText('−18 HP', cx, cy + 5);
       ctx.fillStyle = '#bfe9ff';
-      ctx.fillText('−18', cx, cy + 5);
+      ctx.fillText('−18 HP', cx, cy + 5);
     } else {
       ctx.fillStyle = '#ffd76a';
       ctx.font = '900 20px sans-serif';
