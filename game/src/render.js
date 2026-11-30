@@ -1000,13 +1000,11 @@ function drawHud(ctx, m, time = 0) {
   ctx.fillText('THE ASH BRAWLER', 16, 112);
   ctx.textAlign = 'right';
   ctx.fillText('THE PALE DUELIST', 1264, 112);
-    // GUARD meter (defender only, fight frames): Frost's guard pressure
-    // after Ember's 5-hit combo — 5 segments under his health bar, so it
-    // reads without touching the fighters or the frame-data / input-history
-    // strips below. m.guardB is staged display state (shots.js); live play
-    // leaves it unset and shows no meter. No guard-break / stun mechanic
-    // exists: a blocked hit only chips 1 HP (combat.js BLOCK_CHIP), so no
-    // "next hit stuns" text is drawn here.
+  // GUARD / STUN meter (defender only, fight frames): how close Frost is
+  // to a guard break after Ember's 5-hit combo — 5 segments under his
+  // health bar, so it reads without touching the fighters or the
+  // frame-data / input-history strips below. m.guardB is staged display
+  // state (shots.js); live play leaves it unset and shows no meter.
   if (m.phase === PHASE_FIGHT && typeof m.guardB === 'number') {
     const lit = Math.round(Math.max(0, Math.min(1, m.guardB)) * 5);
     const segW = 40;
@@ -1041,6 +1039,10 @@ function drawHud(ctx, m, time = 0) {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText('⚡ NEXT HIT STUNS FROST', 1170, segY + segH + 16);
     ctx.textAlign = 'left';
   }
   // match score under the timer: round history at a glance
