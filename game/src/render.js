@@ -1084,11 +1084,24 @@ function drawHud(ctx, m, time = 0) {
   ctx.font = 'bold 13px sans-serif';
   ctx.fillStyle = '#fff';
   ctx.fillText(`${Math.round(hype * 100)}%`, 758, 140);
-  // arena name under the hype meter
+  // crowd-roar flash: when the arena is at full roar (hype 95%+), the
+  // crowd's shout sits right beside the meter's readout — display-only,
+  // driven by the same hype value as the segments, never over a fighter
+  // or the input-history strip (both sit lower / further right).
+  if (hype >= 0.95) {
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText('⚡ CROWD ROARS!', 800, 140);
+  }
+  // campaign context under the hype meter: this fight is FIGHT 4 of the
+  // ROAD TO THE FORGE ladder, in the Ember Arena — the fight shot names
+  // the campaign fight at a glance. Same row as the old arena line, so
+  // the frame-data strip below it does not move.
   ctx.textAlign = 'center';
   ctx.font = 'bold 13px sans-serif';
   ctx.fillStyle = 'rgba(255,214,106,0.85)';
-  ctx.fillText('★ THE EMBER ARENA ★', 640, 164);
+  ctx.fillText(`★ FIGHT ${CAMPAIGN.current} · ${LADDER[CAMPAIGN.current - 1].name} — THE EMBER ARENA ★`, 640, 164);
   // POWER meters, bottom corners, driven by the special cooldown
   const cd = MOVES.special.cooldown;
   drawPowerMeter(ctx, 118, 678, 1 - Math.max(0, m.a.specialCooldown) / cd, false, 'POWER', time);
@@ -1512,10 +1525,17 @@ function drawCampaignBar(ctx, x, y, w) {
     ctx.stroke();
     sx += segW + gap;
   }
+  // rank up: clearing 3 fights lifts Ember's campaign rank — the
+  // progression line sits under the ROAD TO THE FORGE title, above the
+  // next-fight lines it pushes down (NEXT +18, preview +16); the
+  // try-history panel below moves down 10 to clear the preview line.
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('★ RANK UP — EMBER RANK: BRONZE → SILVER ★', x + w / 2, y + 58);
   const next = LADDER[CAMPAIGN.current - 1];
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 15px sans-serif';
-  ctx.fillText(`NEXT: FIGHT ${CAMPAIGN.current} — ${next.name}`, x + w / 2, y + 62);
+  ctx.fillText(`NEXT: FIGHT ${CAMPAIGN.current} — ${next.name}`, x + w / 2, y + 78);
   // the fight after that, so the campaign reads as still moving — the
   // winner screen is the only place this bar is drawn. LADDER is
   // 0-indexed and current is 1-based, so index `current` is the next one.
@@ -1523,7 +1543,7 @@ function drawCampaignBar(ctx, x, y, w) {
   if (after) {
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(`NEXT: FIGHT ${after.n} — ${after.name}`, x + w / 2, y + 80);
+    ctx.fillText(`NEXT: FIGHT ${after.n} — ${after.name}`, x + w / 2, y + 94);
   }
   ctx.restore();
 }
@@ -1531,16 +1551,16 @@ function drawCampaignBar(ctx, x, y, w) {
 /**
  * Try history: the improve-the-build loop on the winner screen — each
  * attempt at this match with its result, the last one the win. Panel sits
- * between the campaign bar and the footer (y612..682), centre column only,
- * clear of both fighters. (Lifted 18px from y594 when the campaign bar
- * gained its FIGHT 5 preview line underneath the NEXT line.)
+ * between the campaign bar and the footer (y622..692), centre column only,
+ * clear of both fighters. (Moved down 10px when the campaign bar gained
+ * its RANK UP line above the NEXT lines.)
  */
 function drawTryHistory(ctx, m) {
   const tries = m.tryHistory || [];
   if (tries.length === 0) return;
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  roundRect(ctx, 400, 612, 480, 70, 10);
+  roundRect(ctx, 400, 622, 480, 70, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.65)';
   ctx.lineWidth = 1.5;
@@ -1549,10 +1569,10 @@ function drawTryHistory(ctx, m) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 627);
+  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 637);
   ctx.font = 'bold 15px sans-serif';
   tries.forEach((t, i) => {
-    const y = 645 + i * 15;
+    const y = 655 + i * 15;
     ctx.fillStyle = '#ffd76a';
     ctx.fillText(`TRY ${t.n}`, 500, y);
     ctx.fillStyle = t.result === 'WON' ? '#7ddb7d' : '#ff8a7a';
@@ -2283,14 +2303,15 @@ function drawWinner(ctx, m, time) {
   }
   ctx.font = '17px sans-serif';
   ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 506);
-  // campaign progress: 3/14 cleared, next opponent + the fight after
-  // (the try-history panel below sits at y612 to clear the preview line)
+  // campaign progress: 3/14 cleared, rank up, next opponent + the fight
+  // after (the try-history panel below sits at y622 to clear the preview
+  // line; the footer sits at y706 to clear the panel)
   drawCampaignBar(ctx, 360, 522, 560);
   // try history: the loop that produced this win
   if (m.tryHistory) drawTryHistory(ctx, m);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 694);
+  ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 706);
   // KO replay inset, top-right (clear of the WINS! text and the fallen Frost)
   if (m.koReplay) drawReplayInset(ctx, 990, 130, 250, 150, m.koReplay);
   // REMATCH comparison, top-right under the replay inset
