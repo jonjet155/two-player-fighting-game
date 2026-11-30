@@ -403,7 +403,7 @@ export function spritesReady() {
 }
 
 /** Draw one fighter: shadow, body, head, limbs, attack limb, block guard, flash. */
-function drawCodeFighter(ctx, f, time) {
+function drawCodeFighter(ctx, f, time, showCooldown = true) {
   const d = f.def;
   const x = f.x;
   const y = f.y;
@@ -504,7 +504,7 @@ function drawCodeFighter(ctx, f, time) {
   ctx.restore();
   drawGuardShield(ctx, f, cx, y + h, h, w);
   // special cooldown ring above the fighter
-  if (f.specialCooldown > 0) {
+  if (showCooldown && f.specialCooldown > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
@@ -535,13 +535,13 @@ function drawGuardShield(ctx, f, cx, feetY, h, w) {
 }
 
 /** Photo-sprite fighter: one static pose, animated with bob/tilt/lunge. */
-function drawFighter(ctx, f, time, fallen = false) {
+function drawFighter(ctx, f, time, fallen = false, showCooldown = true) {
   // attack pose while any attack is out (idle sprite otherwise, and for the
   // fallen KO pose); falls back to the idle sprite if the attack art failed
   const attacking = f.attack !== null && !fallen;
   const s = (attacking && ATTACK_SPRITES[f.def.id]) || SPRITES[f.def.id];
   if (!s) {
-    drawCodeFighter(ctx, f, time);
+    drawCodeFighter(ctx, f, time, showCooldown);
     return;
   }
   const d = f.def;
@@ -586,8 +586,11 @@ function drawFighter(ctx, f, time, fallen = false) {
   ctx.drawImage(s.keyed, s.crop.x, s.crop.y, s.crop.w, s.crop.h, -w / 2, -h, w, h);
   ctx.restore();
   drawGuardShield(ctx, f, cx + lunge, feetY + bob * 0.3, h, w);
-  // special cooldown text above the sprite's head
-  if (f.specialCooldown > 0) {
+  // special cooldown text above the sprite's head — hidden during the KO
+  // freeze (draw() passes showCooldown=false there): the K.O. banner owns
+  // the centre, so the readout would sit on the K.O. letters (shot 3),
+  // and the POWER meter already shows the cooldown state.
+  if (showCooldown && f.specialCooldown > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
@@ -2506,12 +2509,15 @@ export function draw(ctx, screen, m, time) {
   // attacker on top: at close range the wide sprites overlap, and the one
   // throwing the punch must stay visible instead of being hidden behind
   const aAttacks = m.a.attack !== null && m.b.attack === null;
+  // no floating cooldown readout during the KO freeze: the K.O. banner
+  // owns the centre (see drawFighter) — the POWER meter shows it instead
+  const showCooldown = m.phase !== PHASE_KO;
   if (aAttacks) {
-    drawFighter(ctx, m.b, time, fallenB);
-    drawFighter(ctx, m.a, time, fallenA);
+    drawFighter(ctx, m.b, time, fallenB, showCooldown);
+    drawFighter(ctx, m.a, time, fallenA, showCooldown);
   } else {
-    drawFighter(ctx, m.a, time, fallenA);
-    drawFighter(ctx, m.b, time, fallenB);
+    drawFighter(ctx, m.a, time, fallenA, showCooldown);
+    drawFighter(ctx, m.b, time, fallenB, showCooldown);
   }
   drawSparks(ctx, m);
   drawHud(ctx, m, time);

@@ -94,6 +94,13 @@ export function stageShot(n, m) {
     // 4/5 — one more hit breaks it (drawHud renders the meter, fight
     // frames only; no mechanic reads this)
     m.guardB = 0.8;
+    // staged special cooldown: the combo's last hit was the H SPECIAL
+    // (the big 18 floater, last key in the input history), so Ember's
+    // special is on its 3.0s cooldown (config.js) — the POWER meter
+    // reads empty, not SUPER READY. A just-fired special cannot be
+    // ready: the combo is still live, so the hit landed under 1.5s ago,
+    // well inside the cooldown.
+    m.a.specialCooldown = 3.0;
     // staged telemetry: 5 of 8 swings connected → ACC 63%. Every swing
     // so far is in the input history below (5 Ember hits, 3 Frost whiffs),
     // so the telemetry line and the history chips agree exactly — and
@@ -183,6 +190,11 @@ export function stageShot(n, m) {
     // Ember's bar is still full at the KO — the round was won with no
     // damage taken (render.js draws the badge under his bar)
     m.flawless = true;
+    // staged special cooldown: the KO blow was the H SPECIAL, just
+    // fired — Ember's special is on its 3.0s cooldown (config.js), so
+    // the POWER meter reads empty, not SUPER READY (same rule as shot 2:
+    // a just-fired special cannot be ready).
+    m.a.specialCooldown = 3.0;
     return { screen: SCREEN_PLAY };
   }
   // 4: winner screen — Ember takes the match 2–0
