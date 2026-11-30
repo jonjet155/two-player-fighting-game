@@ -1319,7 +1319,7 @@ function drawCampaignBar(ctx, x, y, w) {
 /**
  * Try history: the improve-the-build loop on the winner screen — each
  * attempt at this match with its result, the last one the win. Panel sits
- * between the campaign bar and the footer (y594..672), centre column only,
+ * between the campaign bar and the footer (y594..664), centre column only,
  * clear of both fighters.
  */
 function drawTryHistory(ctx, m) {
@@ -1327,7 +1327,7 @@ function drawTryHistory(ctx, m) {
   if (tries.length === 0) return;
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  roundRect(ctx, 400, 594, 480, 78, 10);
+  roundRect(ctx, 400, 594, 480, 70, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.65)';
   ctx.lineWidth = 1.5;
@@ -1336,10 +1336,10 @@ function drawTryHistory(ctx, m) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 611);
+  ctx.fillText('TRY HISTORY — 3 TRIES TO THE TITLE', 640, 609);
   ctx.font = 'bold 15px sans-serif';
   tries.forEach((t, i) => {
-    const y = 631 + i * 17;
+    const y = 627 + i * 15;
     ctx.fillStyle = '#ffd76a';
     ctx.fillText(`TRY ${t.n}`, 500, y);
     ctx.fillStyle = t.result === 'WON' ? '#7ddb7d' : '#ff8a7a';
@@ -1598,6 +1598,11 @@ function drawTitle(ctx, time) {
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 20px sans-serif';
   ctx.fillText('★ ROAD TO THE FORGE — ARCADE CAMPAIGN ★', 640, 112);
+  // head-to-head strip: the rivalry record, 13px, between the subtitle
+  // (y112) and the panels (y136)
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText(`HEAD TO HEAD — EMBER ${CAMPAIGN.cleared} · FROST 0`, 640, 130);
   // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
   // Rows tightened to 42px (was 50) so the opponent-preview card fits
   // below without covering anything.
@@ -1703,13 +1708,13 @@ function drawTitle(ctx, time) {
   });
   // --- opponent-preview card (full width, below the panels): the NEXT
   // fight's foe — portrait, style, stat bars, signature move + range,
-  // one-line scouting tip. Panels above end at y488, so y500..640 is free.
+  // one-line scouting tip. Panels above end at y488, so y500..648 is free.
   const next = LADDER[CAMPAIGN.current - 1];
   // a rival with its own portrait id (e.g. ASH STALKER's hooded 'ash')
   // never reuses another fighter's photo
   const foeId = next.portrait || next.foe.toLowerCase();
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  roundRect(ctx, 36, 500, 1208, 140, 10);
+  roundRect(ctx, 36, 500, 1208, 148, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,106,0.6)';
   ctx.lineWidth = 1.5;
@@ -1760,6 +1765,14 @@ function drawTitle(ctx, time) {
   ctx.fillText('SCOUT TIP — block the 190-range special, then punish with 1 JAB 6·78.', 648, 590);
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.fillText('WEAKNESS — slow recovery after a whiffed special · punish window open.', 648, 616);
+  // next reward: what the win pays, centred in the card's right block
+  // (the left block's RNG bar ends at y627, so the line lives right of
+  // the divider, clear of every stat bar)
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#7ddb7d';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText(`NEXT REWARD — WIN FIGHT ${CAMPAIGN.current} · +${CAMPAIGN.reward} EMBERS`, 936, 640);
+  ctx.textAlign = 'left';
   // --- bottom bar: the fight call + controls (portraits now live on the card) ---
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.floor(time * 2) % 2 === 0 ? '#fff' : '#ffd76a';
@@ -1857,7 +1870,7 @@ function drawWinner(ctx, m, time) {
   if (m.tryHistory) drawTryHistory(ctx, m);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 688);
+  ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 694);
   // KO replay inset, top-right (clear of the WINS! text and the fallen Frost)
   if (m.koReplay) drawReplayInset(ctx, 990, 130, 250, 150, m.koReplay);
   ctx.restore();

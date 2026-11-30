@@ -9,6 +9,7 @@ export const CAMPAIGN = {
   cleared: 3, // fights already won on this save
   current: 4, // next fight
   embers: 1240, // currency earned from fights
+  reward: 250, // embers paid for winning the next fight
   selectedBuild: 'BRAWLER',
 };
 
