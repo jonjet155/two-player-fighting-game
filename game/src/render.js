@@ -1528,14 +1528,20 @@ function drawKoFilmstrip(ctx, m) {
   ctx.restore();
 }
 
-/** Campaign progress bar: 14 segments (cleared / current / locked) + next fight. */
-function drawCampaignBar(ctx, x, y, w) {
+/** Campaign progress bar: 14 segments (cleared / current / locked) + next fight.
+ * `afterWin` is the winner screen only: the fight just won counts, so the
+ * bar reads one cleared fight further (4/14, node 4 gold, next is fight 5)
+ * and shows a single NEXT line — the title screen keeps the pre-fight
+ * state (3/14, next fight 4) because that fight has not happened yet. */
+function drawCampaignBar(ctx, x, y, w, afterWin = false) {
+  const cleared = afterWin ? CAMPAIGN.cleared + 1 : CAMPAIGN.cleared;
+  const current = afterWin ? CAMPAIGN.current + 1 : CAMPAIGN.current;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText(`${CAMPAIGN.name} — ${CAMPAIGN.cleared} / ${CAMPAIGN.total} CLEARED`, x + w / 2, y + 16);
+  ctx.fillText(`${CAMPAIGN.name} — ${cleared} / ${CAMPAIGN.total} CLEARED`, x + w / 2, y + 16);
   const segW = 30;
   const gap = 6;
   const totalW = CAMPAIGN.total * segW + (CAMPAIGN.total - 1) * gap;
@@ -1547,41 +1553,43 @@ function drawCampaignBar(ctx, x, y, w) {
     ctx.lineTo(sx + segW, y + 28);
     ctx.lineTo(sx + segW - 6, y + 40);
     ctx.closePath();
-    if (i <= CAMPAIGN.cleared) {
+    if (i <= cleared) {
       const g = ctx.createLinearGradient(sx, y + 28, sx + segW, y + 28);
       g.addColorStop(0, '#fff176');
       g.addColorStop(1, '#ff7a3c');
       ctx.fillStyle = g;
-    } else if (i === CAMPAIGN.current) {
+    } else if (i === current) {
       ctx.fillStyle = 'rgba(255,214,106,0.35)';
     } else {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
     }
     ctx.fill();
-    ctx.strokeStyle = i === CAMPAIGN.current ? '#ffd76a' : 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = i === CAMPAIGN.current ? 2 : 1;
+    ctx.strokeStyle = i === current ? '#ffd76a' : 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = i === current ? 2 : 1;
     ctx.stroke();
     sx += segW + gap;
   }
   // rank up: clearing 3 fights lifts Ember's campaign rank — the
   // progression line sits under the ROAD TO THE FORGE title, above the
-  // next-fight lines it pushes down (NEXT +18, preview +16); the
-  // try-history panel below moves down 10 to clear the preview line.
+  // next-fight line it pushes down (NEXT +20); the try-history panel below
+  // sits at y622, clear of the single NEXT line (baseline y+80).
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 14px sans-serif';
   ctx.fillText('★ RANK UP — EMBER RANK: BRONZE → SILVER ★', x + w / 2, y + 58);
-  const next = LADDER[CAMPAIGN.current - 1];
+  const next = LADDER[current - 1];
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 15px sans-serif';
-  ctx.fillText(`NEXT: FIGHT ${CAMPAIGN.current} — ${next.name}`, x + w / 2, y + 78);
-  // the fight after that, so the campaign reads as still moving — the
-  // winner screen is the only place this bar is drawn. LADDER is
-  // 0-indexed and current is 1-based, so index `current` is the next one.
-  const after = LADDER[CAMPAIGN.current];
-  if (after) {
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(`NEXT: FIGHT ${after.n} — ${after.name}`, x + w / 2, y + 94);
+  ctx.fillText(`NEXT: FIGHT ${current} — ${next.name}`, x + w / 2, y + 80);
+  // the fight after that, so the campaign reads as still moving — only on
+  // the pre-fight bar. After a win the NEXT line already names the coming
+  // fight, and a second preview would crowd the try-history panel below.
+  if (!afterWin) {
+    const after = LADDER[current];
+    if (after) {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(`NEXT: FIGHT ${after.n} — ${after.name}`, x + w / 2, y + 94);
+    }
   }
   ctx.restore();
 }
@@ -2447,10 +2455,10 @@ function drawWinner(ctx, m, time) {
   }
   ctx.font = '17px sans-serif';
   ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 506);
-  // campaign progress: 3/14 cleared, rank up, next opponent + the fight
-  // after (the try-history panel below sits at y622 to clear the preview
-  // line; the footer sits at y706 to clear the panel)
-  drawCampaignBar(ctx, 360, 522, 560);
+  // campaign progress, post-win: 4/14 cleared, node 4 gold, next fight 5
+  // (the try-history panel below sits at y622 to clear the NEXT line; the
+  // footer sits at y706 to clear the panel)
+  drawCampaignBar(ctx, 360, 522, 560, true);
   // try history: the loop that produced this win
   if (m.tryHistory) drawTryHistory(ctx, m);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
