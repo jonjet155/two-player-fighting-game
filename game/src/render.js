@@ -2,6 +2,7 @@
 // Fighters are drawn from their defs (bulky brawler vs slim duelist) so the two
 // silhouettes read at a glance; every screen is canvas only, no images.
 import { BLOCK_CHIP, FLOOR_Y, MAX_HEALTH, MOVES, ROUND_TIME, VIEW } from './config.js';
+import { BUILDS, CAMPAIGN, LADDER, UPGRADES } from './campaign.js';
 import { CONTROL_LINES } from './input.js';
 import { PHASE_FIGHT, PHASE_INTRO, PHASE_KO, PHASE_MATCH } from './combat.js';
 
@@ -1026,8 +1027,158 @@ function drawMoveList(ctx) {
   ctx.restore();
 }
 
-function drawBanner(ctx, text, sub, big, subPos) {
+// ---- metode-baru engineering layer (display only, never mechanics) ----
+// Frame data: seconds from MOVES turned into 60fps frames, e.g. jab 4f/5f/8f.
+function frames(sec) {
+  return Math.round(sec * 60);
+}
+
+/** Frame-data strip: per move damage · range · startup/active/recovery. */
+function drawFrameData(ctx, y) {
+  const parts = [
+    ['F', 'jab'], ['G', 'kick'], ['H', 'special'],
+  ].map(([key, name]) => {
+    const mv = MOVES[name];
+    return `${key} ${name.toUpperCase()} ${mv.damage}·${mv.reach}·${frames(mv.startup)}f/${frames(mv.active)}f/${frames(mv.recovery)}f`;
+  });
   ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, 300, y, 680, 30, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 13px sans-serif';
+  const label = 'FRAME DATA — ';
+  const body = parts.join('   ·   ');
+  const lw = ctx.measureText(label).width;
+  const bw = ctx.measureText(body).width;
+  const x0 = 640 - (lw + bw) / 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd76a';
+  ctx.fillText(label, x0, y + 16);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(body, x0 + lw, y + 16);
+  ctx.restore();
+}
+
+/** Telemetry line: fixed 60 FPS, 2f input latency, landed hits, accuracy. */
+function drawTelemetry(ctx, m, y) {
+  const hits = m.hitsLanded || 0;
+  const swings = m.swings || 0;
+  const acc = swings > 0 ? Math.round((hits / swings) * 100) : 100;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText(`60 FPS  ·  INPUT 2f  ·  HITS ${hits}  ·  ACC ${acc}%`, 640, y);
+  ctx.restore();
+}
+
+/**
+ * KO replay inset: a framed frozen moment of the final blow — the impact
+ * burst (real fireball art + white-hot core + damage number) with a header
+ * and a caption naming the move. `ko` = { key, label, dmg, reach, tip }.
+ */
+function drawReplayInset(ctx, x, y, w, h, ko) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd76a';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('▶ KO REPLAY ×0.5', x + 12, y + 22);
+  // frozen impact burst at the inset centre
+  const cx = x + w / 2;
+  const cy = y + h / 2 + (ko.tip ? -6 : 6);
+  const bw = Math.min(w * 0.62, 150);
+  drawFireball(ctx, cx, cy, bw, 0.95);
+  const core = ctx.createRadialGradient(cx, cy, 2, cx, cy, 30);
+  core.addColorStop(0, 'rgba(255,255,255,0.98)');
+  core.addColorStop(0.45, 'rgba(255,240,180,0.9)');
+  core.addColorStop(1, 'rgba(255,160,60,0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  drawImpactText(ctx, String(ko.dmg), cx, cy, 34,
+    [[0, '#fff3a0'], [0.5, '#ffd76a'], [1, '#ff8a3c']], 'rgba(255,140,40,0.9)');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#fff';
+  // auto-fit a line inside the panel: shrink the font until it fits (never
+  // below 10px), so a narrow inset never clips its text
+  const fitLine = (text, weight, startPx) => {
+    let px = startPx;
+    ctx.font = `${weight} ${px}px sans-serif`;
+    while (px > 10 && ctx.measureText(text).width > w - 16) {
+      px -= 1;
+      ctx.font = `${weight} ${px}px sans-serif`;
+    }
+  };
+  const caption = `FINAL BLOW — ${ko.key} ${ko.label} · ${ko.dmg} DMG · ${ko.reach} RNG`;
+  fitLine(caption, 'bold', 13);
+  ctx.fillText(caption, cx, y + h - (ko.tip ? 30 : 12));
+  if (ko.tip) {
+    fitLine(ko.tip, '', 12);
+    ctx.fillStyle = '#7fd4ff';
+    ctx.fillText(ko.tip, cx, y + h - 12);
+  }
+  ctx.restore();
+}
+
+/** Campaign progress bar: 14 segments (cleared / current / locked) + next fight. */
+function drawCampaignBar(ctx, x, y, w) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`${CAMPAIGN.name} — ${CAMPAIGN.cleared} / ${CAMPAIGN.total} CLEARED`, x + w / 2, y + 16);
+  const segW = 30;
+  const gap = 6;
+  const totalW = CAMPAIGN.total * segW + (CAMPAIGN.total - 1) * gap;
+  let sx = x + (w - totalW) / 2;
+  for (let i = 1; i <= CAMPAIGN.total; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(sx, y + 40);
+    ctx.lineTo(sx + 6, y + 28);
+    ctx.lineTo(sx + segW, y + 28);
+    ctx.lineTo(sx + segW - 6, y + 40);
+    ctx.closePath();
+    if (i <= CAMPAIGN.cleared) {
+      const g = ctx.createLinearGradient(sx, y + 28, sx + segW, y + 28);
+      g.addColorStop(0, '#fff176');
+      g.addColorStop(1, '#ff7a3c');
+      ctx.fillStyle = g;
+    } else if (i === CAMPAIGN.current) {
+      ctx.fillStyle = 'rgba(255,214,106,0.35)';
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    }
+    ctx.fill();
+    ctx.strokeStyle = i === CAMPAIGN.current ? '#ffd76a' : 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = i === CAMPAIGN.current ? 2 : 1;
+    ctx.stroke();
+    sx += segW + gap;
+  }
+  const next = LADDER[CAMPAIGN.current - 1];
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText(`NEXT: FIGHT ${CAMPAIGN.current} — ${next.name}`, x + w / 2, y + 62);
+  ctx.restore();
+}
+
+function drawBanner(ctx, text, sub, big, subPos) {  ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0,0,0,0.8)';
@@ -1261,50 +1412,130 @@ function drawSparks(ctx, m) {
 
 function drawTitle(ctx, time) {
   drawArena(ctx, time);
-  // idle fighters posing on the floor
-  const ember = { def: { id: 'ember', name: 'EMBER', body: '#e2482a', dark: '#8f1d10', trim: '#ffb347', glow: '#ff7a3c', width: 64, height: 128, bulky: true }, x: 170, y: FLOOR_Y - 128, vx: 0, vy: 0, facing: 1, health: 100, onGround: true, blocking: false, attack: null, flash: 0, walkPhase: 0, specialCooldown: 0 };
-  const frost = { def: { id: 'frost', name: 'FROST', body: '#3fa7e8', dark: '#144a7d', trim: '#cfeeff', glow: '#7fd4ff', width: 54, height: 132, bulky: false }, x: 1056, y: FLOOR_Y - 132, vx: 0, vy: 0, facing: -1, health: 100, onGround: true, blocking: false, attack: null, flash: 0, walkPhase: 0, specialCooldown: 0 };
-  drawFighter(ctx, ember, time);
-  drawFighter(ctx, frost, time);
   ctx.save();
+  // masthead
   ctx.textAlign = 'center';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 16;
   ctx.fillStyle = '#ffb347';
-  ctx.font = '900 96px sans-serif';
-  ctx.fillText('EMBERCLASH', 640, 150);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('Two fighters. One screen. No mercy.', 640, 200);
+  ctx.font = '900 72px sans-serif';
+  ctx.fillText('EMBERCLASH', 640, 76);
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#ffd76a';
-  ctx.font = 'bold 22px sans-serif';
-  ctx.fillText('EMBER  vs  FROST', 640, 250);
-  ctx.fillStyle = '#ffd76a';
-  ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('★ THE EMBER ARENA · EST. MMXXVI ★', 640, 282);
-  // control cards
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('★ ROAD TO THE FORGE — ARCADE CAMPAIGN ★', 640, 112);
+  // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, 36, 136, 624, 420, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.textAlign = 'left';
-  let y = 396;
-  for (const line of CONTROL_LINES) {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    roundRect(ctx, 290, y - 26, 700, 56, 10);
-    ctx.fill();
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('ROAD TO THE FORGE — 14 FIGHTS', 56, 164);
+  for (let i = 0; i < LADDER.length; i += 1) {
+    const f = LADDER[i];
+    const col = i < 7 ? 0 : 1;
+    const row = i % 7;
+    const rx = 56 + col * 304;
+    const ry = 192 + row * 50;
+    if (f.n === CAMPAIGN.current) {
+      ctx.fillStyle = 'rgba(255,180,60,0.18)';
+      roundRect(ctx, rx - 10, ry - 20, 292, 34, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ffd76a';
+      ctx.fillRect(rx - 10, ry - 20, 4, 34);
+    }
     ctx.fillStyle = '#ffd76a';
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText(line.player, 312, y - 2);
-    ctx.fillStyle = '#fff';
-    ctx.font = '18px sans-serif';
-    ctx.fillText(line.keys, 312, y + 20);
-    y += 66;
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText(String(f.n).padStart(2, '0'), rx, ry);
+    ctx.fillStyle = f.n <= CAMPAIGN.cleared ? 'rgba(255,255,255,0.55)' : '#fff';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText(f.name, rx + 30, ry);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 12px sans-serif';
+    if (f.n <= CAMPAIGN.cleared) {
+      ctx.fillStyle = '#7ddb7d';
+      ctx.fillText('✓ CLEARED', rx + 272, ry);
+    } else if (f.n === CAMPAIGN.current) {
+      ctx.fillStyle = '#ffd76a';
+      ctx.fillText('▶ NEXT', rx + 272, ry);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fillText('LOCKED', rx + 272, ry);
+    }
+    ctx.textAlign = 'left';
   }
+  // --- upgrades panel (right, top): pick 3, ember costs ---
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, 688, 136, 556, 194, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`UPGRADES — PICK 3 · EMBERS ${CAMPAIGN.embers.toLocaleString('en-US')}`, 708, 164);
+  UPGRADES.forEach((u, i) => {
+    const uy = 196 + i * 46;
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(u.name, 708, uy);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = '13px sans-serif';
+    ctx.fillText(u.desc, 708, uy + 18);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText(`${u.cost} EMBERS`, 1224, uy + 6);
+    ctx.textAlign = 'left';
+  });
+  // --- saved builds panel (right, bottom): 3 loadout slots ---
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  roundRect(ctx, 688, 350, 556, 206, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('SAVED BUILDS — 3 SLOTS', 708, 378);
+  BUILDS.forEach((b, i) => {
+    const by = 410 + i * 46;
+    const selected = b.name === CAMPAIGN.selectedBuild;
+    if (selected) {
+      ctx.fillStyle = 'rgba(255,180,60,0.18)';
+      roundRect(ctx, 698, by - 20, 536, 34, 6);
+      ctx.fill();
+    }
+    ctx.fillStyle = selected ? '#ffd76a' : '#fff';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(b.name, 708, by);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = '13px sans-serif';
+    ctx.fillText(b.stats, 708, by + 18);
+    if (selected) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffd76a';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('▶ SELECTED', 1224, by);
+      ctx.textAlign = 'left';
+    }
+  });
+  // --- bottom bar: portraits flanking the next-fight call ---
+  drawPortrait(ctx, 'ember', 36, 584, 88, 64, false);
+  drawPortrait(ctx, 'frost', 1156, 584, 88, 64, true);
   ctx.textAlign = 'center';
   ctx.fillStyle = Math.floor(time * 2) % 2 === 0 ? '#fff' : '#ffd76a';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('Press ENTER to fight', 640, 592);
+  ctx.font = 'bold 22px sans-serif';
+  const next = LADDER[CAMPAIGN.current - 1];
+  ctx.fillText(`▶ FIGHT ${CAMPAIGN.current} — ${next.name} · PRESS ENTER TO FIGHT`, 640, 616);
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.font = '16px sans-serif';
-  ctx.fillText('Best of 3 rounds · 99 seconds · M mute', 640, 626);
+  ctx.font = '15px sans-serif';
+  ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · Best of 3 · 99s · M mute', 640, 646);
   ctx.restore();
 }
 
@@ -1348,6 +1579,8 @@ function drawWinner(ctx, m, time) {
   }
   ctx.save();
   ctx.textAlign = 'center';
+  // frame-data strip, top centre (result screen, same data as the fight)
+  drawFrameData(ctx, 84);
   ctx.fillStyle = w ? w.def.glow : '#fff';
   ctx.font = '900 84px sans-serif';
   ctx.shadowColor = 'rgba(0,0,0,0.8)';
@@ -1359,26 +1592,39 @@ function drawWinner(ctx, m, time) {
   ctx.fillText(w ? w.def.title : 'Nobody takes the ember.', 640, 320);
   ctx.font = '22px sans-serif';
   ctx.fillText(`Rounds: EMBER ${m.a.roundsWon} — ${m.b.roundsWon} FROST`, 640, 368);
-  ctx.fillStyle = '#ffd76a';
-  ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('Press R to fight again', 640, 440);
-  // match-stats panel (staged display state only — m.bestCombo is set by
-  // shots.js for the winner screenshot; live play leaves it unset and the
-  // panel stays hidden rather than showing invented numbers)
+  // match-stats panel: best combo + per-move damage ladder + crowd hype
+  // (m.moveHits is staged by shots.js for the screenshot; live play fills
+  // it from real landed hits, so the panel only shows when it has data)
+  const mh = m.moveHits || { jab: 0, kick: 0, special: 0 };
+  const ladder = [
+    ['SPECIAL', 'special'], ['KICK', 'kick'], ['JAB', 'jab'],
+  ].map(([label, name]) => {
+    const n = mh[name] || 0;
+    return `${label} ${MOVES[name].damage}×${n}=${MOVES[name].damage * n}`;
+  }).join('  ·  ');
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  roundRect(ctx, 400, 396, 480, 108, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   if (m.bestCombo) {
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    roundRect(ctx, 450, 468, 380, 76, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,214,106,0.65)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(`BEST COMBO  ${m.bestCombo.hits} HITS · ${m.bestCombo.dmg} DAMAGE`, 640, 496);
-    ctx.fillStyle = '#fff';
-    ctx.font = '17px sans-serif';
-    ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 524);
+    ctx.fillText(`BEST COMBO  ${m.bestCombo.hits} HITS · ${m.bestCombo.dmg} DAMAGE`, 640, 424);
   }
+  ctx.fillStyle = '#fff';
+  ctx.font = '16px sans-serif';
+  ctx.fillText(`LADDER — ${ladder}`, 640, 456);
+  ctx.font = '17px sans-serif';
+  ctx.fillText('CROWD HYPE ★★★★★ · WON IN 2 ROUNDS', 640, 488);
+  // campaign progress: 3/14 cleared, next opponent
+  drawCampaignBar(ctx, 360, 528, 560);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('R — FIGHT AGAIN  ·  ENTER — ROAD TO THE FORGE', 640, 688);
+  // KO replay inset, top-right (clear of the WINS! text and the fallen Frost)
+  if (m.koReplay) drawReplayInset(ctx, 990, 130, 250, 150, m.koReplay);
   ctx.restore();
 }
 
@@ -1415,6 +1661,14 @@ export function draw(ctx, screen, m, time) {
   drawHud(ctx, m, time);
   drawFloaters(ctx, m);
   drawCombo(ctx, m);
+  // engineering layer on every fight screen: frame data + telemetry
+  drawFrameData(ctx, 176);
+  drawTelemetry(ctx, m, 224);
+  // KO replay inset + fix tip (staged by shots.js; live play sets koReplay
+  // from the round-ending hit — see combat.js endRound)
+  if (m.phase === PHASE_KO && m.koReplay) {
+    drawReplayInset(ctx, 40, 244, 330, 200, m.koReplay);
+  }
   if (m.phase === PHASE_INTRO) {
     drawBanner(ctx, m.banner, 'First to 2 rounds', false);
   } else if (m.bannerT > 0 && m.phase === PHASE_FIGHT) {

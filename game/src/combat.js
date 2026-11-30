@@ -36,6 +36,12 @@ export function makeMatch() {
     // {x, y, text, life, color, big}.
     combo: { a: { hits: 0, dmg: 0, idle: 0 }, b: { hits: 0, dmg: 0, idle: 0 } },
     floaters: [],
+    // display-only telemetry + damage ladder: swings = attacks thrown,
+    // hitsLanded = attacks that connected, moveHits = landed hits per move.
+    swings: 0,
+    hitsLanded: 0,
+    moveHits: { jab: 0, kick: 0, special: 0 },
+    lastHit: null, // { name, side } of the most recent landed hit
   };
 }
 
@@ -59,6 +65,9 @@ function resetRound(m) {
   m.bannerT = 0;
   m.combo = { a: { hits: 0, dmg: 0, idle: 0 }, b: { hits: 0, dmg: 0, idle: 0 } };
   m.floaters = [];
+  // telemetry + damage ladder are MATCH totals: they survive a round reset
+  // and are cleared only by startMatch, so the winner screen shows the
+  // whole match.
 }
 
 /** Start a brand-new match (rounds won back to zero). */
@@ -66,6 +75,9 @@ export function startMatch(m) {
   m.roundsA = 0;
   m.roundsB = 0;
   m.round = 1;
+  m.swings = 0;
+  m.hitsLanded = 0;
+  m.moveHits = { jab: 0, kick: 0, special: 0 };
   resetRound(m);
 }
 
@@ -124,6 +136,9 @@ function resolveAttack(m, atk, def) {
     c.hits += 1;
     c.dmg += move.damage;
     c.idle = 0;
+    m.hitsLanded += 1;
+    m.moveHits[atk.attack.name] += 1;
+    m.lastHit = { name: atk.attack.name, side };
     m.floaters.push({ x: midX, y: midY - 24, text: `${move.damage}`, life: 0.9, color: atk.attack.name === 'special' ? '#ffd76a' : '#fff', big: atk.attack.name === 'special' });
   }
   if (atk.attack.name === 'special') {
@@ -239,13 +254,13 @@ export function stepMatch(m, inputs, dt = STEP) {
     return;
   }
 
-  // pressed attacks
-  if (inputs.a.jab) startAttack(m.a, 'jab', MOVES);
-  if (inputs.a.kick) startAttack(m.a, 'kick', MOVES);
-  if (inputs.a.special) startAttack(m.a, 'special', MOVES);
-  if (inputs.b.jab) startAttack(m.b, 'jab', MOVES);
-  if (inputs.b.kick) startAttack(m.b, 'kick', MOVES);
-  if (inputs.b.special) startAttack(m.b, 'special', MOVES);
+  // pressed attacks (display-only: count swings for the telemetry line)
+  if (inputs.a.jab) { startAttack(m.a, 'jab', MOVES); m.swings += 1; }
+  if (inputs.a.kick) { startAttack(m.a, 'kick', MOVES); m.swings += 1; }
+  if (inputs.a.special) { startAttack(m.a, 'special', MOVES); m.swings += 1; }
+  if (inputs.b.jab) { startAttack(m.b, 'jab', MOVES); m.swings += 1; }
+  if (inputs.b.kick) { startAttack(m.b, 'kick', MOVES); m.swings += 1; }
+  if (inputs.b.special) { startAttack(m.b, 'special', MOVES); m.swings += 1; }
 
   moveFighter(m.a, m.b, inputs.a, dt);
   moveFighter(m.b, m.a, inputs.b, dt);
@@ -274,6 +289,24 @@ function endRound(m, winner) {
   m.banner = winner === null ? 'DRAW' : 'K.O.';
   m.bannerT = 2.0;
   m.shake = 12;
+  // KO replay inset (display only): the round-ending blow + a fix tip for
+  // the loser, drawn by render.js from m.koReplay
+  if (winner !== null && m.lastHit) {
+    const mv = MOVES[m.lastHit.name];
+    const keys = m.lastHit.side === 'a'
+      ? { jab: 'F', kick: 'G', special: 'H' }
+      : { jab: '1', kick: '2', special: '3' };
+    const loserIsFrost = winner === m.a;
+    m.koReplay = {
+      key: keys[m.lastHit.name],
+      label: m.lastHit.name.toUpperCase(),
+      dmg: mv.damage,
+      reach: mv.reach,
+      tip: loserIsFrost
+        ? 'FROST TIP: block 18·190 — punish with 1 JAB 6·78'
+        : 'EMBER TIP: block 18·190 — punish with F JAB 6·78',
+    };
+  }
   // the round is over: the combo display clears with it
   m.combo = { a: { hits: 0, dmg: 0, idle: 0 }, b: { hits: 0, dmg: 0, idle: 0 } };
 }

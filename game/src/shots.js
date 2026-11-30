@@ -76,6 +76,9 @@ export function stageShot(n, m) {
     // landed real hits, this just freezes the frame at its clearest moment.
     m.combo.a = { hits: 5, dmg: 62, idle: 0 };
     m.combo.b = { hits: 0, dmg: 0, idle: 0 };
+    // staged telemetry: 5 of 6 swings connected → ACC 83%
+    m.swings = 6;
+    m.hitsLanded = 5;
     // clear the scripted brawl's leftover sparks / damage numbers so the
     // frozen frame shows only the two staged numbers, on the impact
     m.floaters = [];
@@ -114,6 +117,13 @@ export function stageShot(n, m) {
       m.bannerT = 2.0;
       m.shake = 6;
     }
+    // staged KO replay: the final blow was Ember's kick; telemetry 9/12 → 75%
+    m.koReplay = {
+      key: 'G', label: 'KICK', dmg: 10, reach: 108,
+      tip: 'FROST TIP: block 18·190 — punish with 1 JAB 6·78',
+    };
+    m.swings = 12;
+    m.hitsLanded = 9;
     return { screen: SCREEN_PLAY };
   }
   // 4: winner screen — Ember takes the match 2–0
@@ -124,6 +134,10 @@ export function stageShot(n, m) {
   m.winner = m.a;
   // staged display state for the winner stats panel (best combo of the match)
   m.bestCombo = { hits: 5, dmg: 62 };
+  // staged damage ladder: SPECIAL 18×2=36 · KICK 10×3=30 · JAB 6×4=24
+  m.moveHits = { jab: 4, kick: 3, special: 2 };
+  // staged KO replay inset: the match-ending special
+  m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190 };
   // defeated Frost lies on the floor, right side — pulled left from his
   // default x so the fallen sprite is not clipped by the frame edge
   m.b.x = 850;
