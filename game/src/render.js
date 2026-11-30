@@ -1646,7 +1646,7 @@ function drawRoundDmg(ctx, m) {
   const barX = x + 48;
   const barW = 130;
   const barH = 14;
-  const scale = 60;
+  const scale = 70; // full-bar damage: must clear the biggest round (R1 62)
   rounds.forEach((dmg, i) => {
     const ry = y + 48 + i * 30;
     ctx.textAlign = 'left';
@@ -1709,7 +1709,7 @@ function drawDamageSparkline(ctx, m) {
     ? `HIT BY HIT — R1 ${rounds[0]} · R2 ${rounds[1]} · TOTAL ${total} DMG`
     : `HIT BY HIT — ${seq.length} HITS · TOTAL ${total} DMG`;
   ctx.fillText(title, x + w / 2, y + 21);
-  // bars: 9 slots across the panel, baseline y168, 1.33px per damage
+  // bars: 10 slots across the panel, baseline y168, 1.33px per damage
   // (18 → 24px, 10 → 13px, 6 → 8px), value labels underneath
   const innerX = x + 20;
   const innerW = w - 40;

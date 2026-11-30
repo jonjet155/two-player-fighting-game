@@ -67,7 +67,10 @@ export function stageShot(n, m) {
     m.a.attack = { name: 'jab', t: ext };
     m.b.attack = { name: 'jab', t: ext };
     m.a.attackHit = true;
-    m.b.attackHit = true;
+    // Frost's last swing whiffed (input history below: his 3 presses all
+    // miss) — the frozen frame still shows his rapier mid-slash, but the
+    // swing connected with nothing, so no hit flag on his side.
+    m.b.attackHit = false;
     // staging-only showcase: a 5-hit combo in progress, damage numbers ON
     // the fire-meets-ice impact point, and a big white-hot clash burst
     // with radiating sparks where fist meets rapier (drawn from
@@ -81,36 +84,55 @@ export function stageShot(n, m) {
     // draws the low-health pulse on a bar that low). Staging only; no
     // combat code reads health again after the freeze.
     m.b.health = MAX_HEALTH - 62;
+    // staged flawless: Frost landed NOTHING in round 1 (all 3 of his
+    // presses whiff — see the input history below), so Ember's bar is
+    // full. The scripted brawl leaves Ember at 68 (Frost's sim hits
+    // landed), so the full bar is staged explicitly; without it the
+    // round-1 story would contradict the FLAWLESS badge on the KO frame.
+    m.a.health = MAX_HEALTH;
     // staged guard pressure: Ember's 5-hit combo has Frost's guard at
     // 4/5 — one more hit breaks it (drawHud renders the meter, fight
     // frames only; no mechanic reads this)
     m.guardB = 0.8;
-    // staged telemetry: 5 of 6 swings connected → ACC 83%
-    m.swings = 6;
+    // staged telemetry: 5 of 8 swings connected → ACC 63%. Every swing
+    // so far is in the input history below (5 Ember hits, 3 Frost whiffs),
+    // so the telemetry line and the history chips agree exactly — and
+    // these ARE the round-1 finals too: nothing more lands after the
+    // freeze except the KO blow, which is the combo's last special,
+    // already counted. (Was 5 of 6 → 83%: the 6-swing count disagreed
+    // with the 8 history chips and with the KO frame's 9 hits.)
+    m.swings = 8;
     m.hitsLanded = 5;
     // clear the scripted brawl's leftover sparks / damage numbers so the
-    // frozen frame shows only the two staged numbers, on the impact
+    // frozen frame shows only the two staged numbers, on the impact.
+    // They are the combo's last two hits in order — KICK 10, then the
+    // SPECIAL 18 (the big one at the impact point). Both are real move
+    // damages: the old big floater '24' matched no move.
     m.floaters = [];
     m.sparks = [];
     m.floaters.push(
-      { x: mid - 6, y: 372, text: '24', life: 0.9, color: '#ffd76a', big: true },
-      { x: mid + 62, y: 492, text: '18', life: 0.7, color: '#fff', big: false },
+      { x: mid - 6, y: 372, text: '18', life: 0.9, color: '#ffd76a', big: true },
+      { x: mid + 62, y: 492, text: '10', life: 0.7, color: '#fff', big: false },
     );
     // impact point: midway between Ember's extended fist and Frost's
     // rapier tip, at fist height — the clash burst lands exactly there
     m.stagingFx = { kind: 'clash', x: mid, y: 432 };
-    // staged input history: the scripted brawl's 8 attack presses in
-    // order — F jab, 2 kick, G kick, 1 jab, F jab, 2 kick (the one whiff
-    // behind the 83% accuracy), then the F+1 double-jab clash
+    // staged input history: every swing so far in round 1, in order —
+    // Ember's 5 combo hits (F JAB 6, G KICK 10, H SPECIAL 18, G KICK 10,
+    // H SPECIAL 18 = 62) interleaved with Frost's 3 whiffs (2, 1, 2).
+    // 8 presses, 5 hits, 3 misses = the telemetry above (5/8, ACC 63%),
+    // and Ember's keys in order are the round-1 hit sequence the winner
+    // screen's sparkline shows. (Was 7 hits / 1 miss: it gave Ember only
+    // 4 hits against a 5-hit combo and 87.5% against telemetry's 83%.)
     m.inputHistory = [
       { key: 'F', side: 'a', hit: true },
-      { key: '2', side: 'b', hit: true },
-      { key: 'G', side: 'a', hit: true },
-      { key: '1', side: 'b', hit: true },
-      { key: 'F', side: 'a', hit: true },
       { key: '2', side: 'b', hit: false },
-      { key: 'F', side: 'a', hit: true },
-      { key: '1', side: 'b', hit: true },
+      { key: 'G', side: 'a', hit: true },
+      { key: '1', side: 'b', hit: false },
+      { key: 'H', side: 'a', hit: true },
+      { key: '2', side: 'b', hit: false },
+      { key: 'G', side: 'a', hit: true },
+      { key: 'H', side: 'a', hit: true },
     ];
     m.phase = PHASE_FIGHT;
     m.timer = 93;
@@ -149,8 +171,14 @@ export function stageShot(n, m) {
       frame: 12, frames: 24,
       tip: 'FROST TIP: block 18·190 — punish with 1 JAB 6·78',
     };
-    m.swings = 12;
-    m.hitsLanded = 9;
+    // round-1 finals, staged: 8 swings, 5 landed — all 5 Ember's combo
+    // hits, Frost landed nothing (flawless round, Ember's bar is full).
+    // ACC 5/8 = 63%. The KO filmstrip below reads the same numbers, and
+    // the 5 hits are the winner screen's round-1 sparkline bars.
+    // (Was 12 swings / 9 hits: 9 hits could not be round 1's — the
+    // winner screen partitions the match's 9 hits as R1 4 + R2 5.)
+    m.swings = 8;
+    m.hitsLanded = 5;
     // staged FLAWLESS: the script has Frost never landing a hit, so
     // Ember's bar is still full at the KO — the round was won with no
     // damage taken (render.js draws the badge under his bar)
@@ -165,19 +193,25 @@ export function stageShot(n, m) {
   m.winner = m.a;
   // staged display state for the winner stats panel (best combo of the match)
   m.bestCombo = { hits: 5, dmg: 62 };
-  // staged damage ladder: SPECIAL 18×2=36 · KICK 10×3=30 · JAB 6×4=24
-  m.moveHits = { jab: 4, kick: 3, special: 2 };
-  // staged damage per round: R1 48 + R2 42 = 90, the ladder total above
-  m.roundDmg = [48, 42];
-  // staged hit-by-hit sparkline: the match's 9 hits in order — R1 48 =
-  // 3 kicks + the round-ending special, R2 42 = 4 jabs + the match-ending
-  // special. Both rounds ended on the special, so this agrees with the
-  // round-1 KO replay (shot 3, H SPECIAL) and the match-ending replay
-  // above; the counts (2×18, 3×10, 4×6) agree with the ladder total 90.
-  m.hitSequence = [10, 10, 10, 18, 6, 6, 6, 6, 18];
-  // staged REMATCH comparison: Ember dealt 90 DMG / 9 hits (agrees with
-  // the round total and the ladder's 4+3+2 hits); Frost dealt 34 / 5
-  m.rematch = { a: { dmg: 90, hits: 9 }, b: { dmg: 34, hits: 5 } };
+  // staged damage ladder: SPECIAL 18×3=54 · KICK 10×2=20 · JAB 6×5=30
+  // = 104, the match total below. Counts per round: R1 JAB 1 / KICK 2 /
+  // SPECIAL 2, R2 JAB 4 / KICK 0 / SPECIAL 1.
+  m.moveHits = { jab: 5, kick: 2, special: 3 };
+  // staged damage per round: R1 62 + R2 42 = 104, the ladder total above.
+  // R1 IS the 5-hit combo (62) — the combo can no longer exceed its
+  // round total, and BEST COMBO 5/62 equals the round it came from.
+  m.roundDmg = [62, 42];
+  // staged hit-by-hit sparkline: the match's 10 hits in order — R1 62 =
+  // the combo (JAB 6, KICK 10, SPECIAL 18, KICK 10, SPECIAL 18), R2 42
+  // = 4 jabs + the match-ending special. Both rounds ended on the
+  // special, so this agrees with the round-1 KO replay (shot 3,
+  // H SPECIAL) and the match-ending replay above; the counts (3×18,
+  // 2×10, 5×6) agree with the ladder total 104.
+  m.hitSequence = [6, 10, 18, 10, 18, 6, 6, 6, 6, 18];
+  // staged REMATCH comparison: Ember dealt 104 DMG / 10 hits (agrees with
+  // the round total and the ladder's 5+2+3 hits); Frost dealt 34 / 5 —
+  // all of it in round 2 (4 JAB 6 + 1 KICK 10), the round he still lost.
+  m.rematch = { a: { dmg: 104, hits: 10 }, b: { dmg: 34, hits: 5 } };
   // staged KO replay inset: the match-ending special
   m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190, frame: 12, frames: 24 };
   // staged try history: the loop that produced this win — two losses
