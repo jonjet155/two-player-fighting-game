@@ -1265,7 +1265,7 @@ function drawMoveList(ctx) {
   ctx.font = '15px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('F  JAB  6 · 78      G  KICK  10 · 108      H  SPECIAL  18 · 190', 660, 670);
-  ctx.fillText('1  JAB  6 · 78      2  KICK  10 · 108      3  SPECIAL  18 · 190', 660, 688);
+  ctx.fillText('N1  JAB  6 · 78      N2  KICK  10 · 108      N3  SPECIAL  18 · 190', 660, 688);
   ctx.restore();
 }
 
@@ -1321,7 +1321,7 @@ function drawTelemetry(ctx, m, y) {
 
 /**
  * Input-history strip: the last 8 attack keys as glyph chips (F/G/H Ember
- * orange, 1/2/3 Frost blue), each marked ✓ green when the swing connected
+ * orange, N1/N2/N3 Frost blue), each marked ✓ green when the swing connected
  * or ✗ red when it whiffed — fighting-game authentic, and it proves real
  * inputs happened. Same row + height as the frame-data strip, right side
  * (x1000..1264), over empty stage — never over a fighter, the HUD or the
@@ -1358,7 +1358,9 @@ function drawInputHistory(ctx, m) {
     ctx.stroke();
     ctx.textAlign = 'center';
     ctx.fillStyle = e.side === 'a' ? '#ff9a5c' : '#7fd4ff';
-    ctx.font = 'bold 13px sans-serif';
+    // Frost keys are two glyphs (N1/N2/N3) — shrink to 11px so they fit
+    // the 22px chip clear of the ✓/✗ mark; Ember's single letters stay 13px.
+    ctx.font = e.key.length > 1 ? 'bold 11px sans-serif' : 'bold 13px sans-serif';
     ctx.fillText(e.key, cx + chipW / 2 - 2, y + h / 2 + 1);
     // hit/miss mark: tiny ✓ / ✗ tucked into the chip's bottom-right corner
     ctx.font = 'bold 9px sans-serif';
@@ -2274,7 +2276,7 @@ function drawTitle(ctx, time) {
   ctx.fillText(`“Your little fire dies tonight, Ember.” — ${next.name}`, 648, 578);
   ctx.fillStyle = '#7fd4ff';
   ctx.font = '14px sans-serif';
-  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with 1 JAB 6·78.', 648, 600);
+  ctx.fillText('SCOUT TIP — block the 190-range special, then punish with NUM1 JAB 6·78.', 648, 600);
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.fillText('WEAKNESS — slow recovery after a whiffed special · punish window open.', 648, 622);
   // next reward: what the win pays, centred in the card's right block
@@ -2292,7 +2294,7 @@ function drawTitle(ctx, time) {
   ctx.fillText(`▶ FIGHT ${CAMPAIGN.current} — ${next.name} · PRESS ENTER TO FIGHT`, 640, 668);
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.font = '15px sans-serif';
-  ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · Best of 3 · 99s · M mute', 640, 696);
+  ctx.fillText('F/G/H — Ember attacks · NUM 1/2/3 — Frost attacks · Best of 3 · 99s · M mute', 640, 696);
   ctx.restore();
 }
 
@@ -2423,9 +2425,9 @@ function drawWinner(ctx, m, time) {
   }).join('  ·  ');
   // MVP MOVE: the move that dealt the most damage this match (damage ×
   // hits), computed from the same ladder data so badge and ladder agree.
-  // The key letter follows the winner's side (F/G/H Ember, 1/2/3 Frost).
+  // The key letter follows the winner's side (F/G/H Ember, N1/N2/N3 Frost).
   const mvpKeys = m.winner === m.b
-    ? { jab: '1', kick: '2', special: '3' }
+    ? { jab: 'N1', kick: 'N2', special: 'N3' }
     : { jab: 'F', kick: 'G', special: 'H' };
   let mvp = null;
   for (const name of ['special', 'kick', 'jab']) {
@@ -2540,7 +2542,7 @@ export function draw(ctx, screen, m, time) {
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('F/G/H — Ember attacks · 1/2/3 — Frost attacks · R restart', 640, 714);
+    ctx.fillText('F/G/H — Ember attacks · NUM 1/2/3 — Frost attacks · R restart', 640, 714);
   }
   ctx.restore();
 }

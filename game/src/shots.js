@@ -126,11 +126,11 @@ export function stageShot(n, m) {
     // 4 hits against a 5-hit combo and 87.5% against telemetry's 83%.)
     m.inputHistory = [
       { key: 'F', side: 'a', hit: true },
-      { key: '2', side: 'b', hit: false },
+      { key: 'N2', side: 'b', hit: false },
       { key: 'G', side: 'a', hit: true },
-      { key: '1', side: 'b', hit: false },
+      { key: 'N1', side: 'b', hit: false },
       { key: 'H', side: 'a', hit: true },
-      { key: '2', side: 'b', hit: false },
+      { key: 'N2', side: 'b', hit: false },
       { key: 'G', side: 'a', hit: true },
       { key: 'H', side: 'a', hit: true },
     ];
@@ -169,7 +169,7 @@ export function stageShot(n, m) {
     m.koReplay = {
       key: 'H', label: 'SPECIAL', dmg: 18, reach: 190,
       frame: 12, frames: 24,
-      tip: 'FROST TIP: block 18·190 — punish with 1 JAB 6·78',
+      tip: 'FROST TIP: block 18·190 — punish with NUM1 JAB 6·78',
     };
     // round-1 finals, staged: 8 swings, 5 landed — all 5 Ember's combo
     // hits, Frost landed nothing (flawless round, Ember's bar is full).

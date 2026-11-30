@@ -70,6 +70,6 @@ export function readInputs(inputs) {
 /** The human-readable control lines drawn on the title screen. */
 export const CONTROL_LINES = [
   { player: 'PLAYER 1 — EMBER', keys: 'A / D move · W jump · S block · F jab · G kick · H special' },
-  { player: 'PLAYER 2 — FROST', keys: '← / → move · ↑ jump · ↓ block · 1 jab · 2 kick · 3 special  (or , . /)' },
+  { player: 'PLAYER 2 — FROST', keys: '← / → move · ↑ jump · ↓ block · NUM1 jab · NUM2 kick · NUM3 special  (or , . /)' },
   { player: 'MOVE LIST — DAMAGE · RANGE', keys: 'JAB 6 dmg · 78 range · KICK 10 dmg · 108 · SPECIAL 18 dmg · 190' },
 ];

@@ -44,7 +44,7 @@ export function makeMatch() {
     lastHit: null, // { name, side } of the most recent landed hit
     // display-only input history: last 8 attack keys pressed, each marked
     // hit once its attack connects (render.js draws the strip; a whiffed
-    // press stays unmarked). Keyed F/G/H for Ember, 1/2/3 for Frost.
+    // press stays unmarked). Keyed F/G/H for Ember, N1/N2/N3 for Frost.
     inputHistory: [], // {key, side, hit}
   };
 }
@@ -270,7 +270,7 @@ export function stepMatch(m, inputs, dt = STEP) {
   // pressed attacks (display-only: count swings for the telemetry line
   // and log the key into the input history)
   const logInput = (side, name) => {
-    const keys = { a: { jab: 'F', kick: 'G', special: 'H' }, b: { jab: '1', kick: '2', special: '3' } };
+    const keys = { a: { jab: 'F', kick: 'G', special: 'H' }, b: { jab: 'N1', kick: 'N2', special: 'N3' } };
     m.inputHistory.push({ key: keys[side][name], side, hit: false });
     if (m.inputHistory.length > 8) m.inputHistory.shift();
   };
@@ -314,7 +314,7 @@ function endRound(m, winner) {
     const mv = MOVES[m.lastHit.name];
     const keys = m.lastHit.side === 'a'
       ? { jab: 'F', kick: 'G', special: 'H' }
-      : { jab: '1', kick: '2', special: '3' };
+      : { jab: 'N1', kick: 'N2', special: 'N3' };
     const loserIsFrost = winner === m.a;
     m.koReplay = {
       key: keys[m.lastHit.name],
@@ -322,7 +322,7 @@ function endRound(m, winner) {
       dmg: mv.damage,
       reach: mv.reach,
       tip: loserIsFrost
-        ? 'FROST TIP: block 18·190 — punish with 1 JAB 6·78'
+        ? 'FROST TIP: block 18·190 — punish with NUM1 JAB 6·78'
         : 'EMBER TIP: block 18·190 — punish with F JAB 6·78',
     };
   }
