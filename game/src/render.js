@@ -2043,7 +2043,7 @@ function drawTitle(ctx, time) {
   // between the subtitle (y112) and the panels (y136)
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = 'bold 13px sans-serif';
-  ctx.fillText(`HEAD TO HEAD — EMBER ${CAMPAIGN.cleared} · FROST 0 · WIN STREAK ★★★ 3 IN A ROW`, 640, 130);
+  ctx.fillText(`HEAD TO HEAD — EMBER ${CAMPAIGN.cleared} · FROST 2 · WIN STREAK ★★★ 3 IN A ROW`, 640, 130);
   // --- campaign ladder panel (left): 14 fights, 2 columns of 7 ---
   // Rows tightened to 38px (was 42) so the node-path strip fits at the
   // panel's foot without covering anything.
