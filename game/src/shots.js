@@ -174,9 +174,6 @@ export function stageShot(n, m) {
   m.rematch = { a: { dmg: 90, hits: 9 }, b: { dmg: 34, hits: 5 } };
   // staged KO replay inset: the match-ending special
   m.koReplay = { key: 'H', label: 'SPECIAL', dmg: 18, reach: 190, frame: 12, frames: 24 };
-  // staged FLAWLESS: the match-ending KO round was won with no damage
-  // taken (render.js draws the badge under the frame-data strip)
-  m.flawless = true;
   // staged try history: the loop that produced this win — two losses
   // learning the matchup, then the clean 2–0
   m.tryHistory = [

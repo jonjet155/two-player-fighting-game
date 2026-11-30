@@ -2217,10 +2217,6 @@ function drawWinner(ctx, m, time) {
   ctx.textAlign = 'center';
   // frame-data strip, top centre (result screen, same data as the fight)
   drawFrameData(ctx, 84);
-  // FLAWLESS badge (shot 4): the KO round was won with no damage taken.
-  // Centred under the frame-data strip, clear of the WINS! text below
-  // and the side panels.
-  if (m.flawless) drawFlawlessBadge(ctx, 640, 132);
   // damage-per-round bars, top-left (staged by shots.js)
   drawRoundDmg(ctx, m);
   ctx.fillStyle = w ? w.def.glow : '#fff';
